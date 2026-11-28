@@ -19,11 +19,19 @@ std::shared_ptr<InputState> input = std::make_shared<InputState>();
 float heightScale = 0.1f; // Parallax Mapping の強さ（矢印キー↑↓で調整）
 int main(void) {
     // インスタンスを作成
-    auto window = std::make_unique<Window>(SCR_WIDTH, SCR_HEIGHT, "learnopengl");
-    auto scene =
-        std::make_unique<Scene>(camera, window->GetWidth(), window->GetHeight());
+    std::unique_ptr<Window> window;
+    gl::MeasureStartupStage("window",[&window](){ // Window の生成時間を計測
+        window = std::make_unique<Window>(SCR_WIDTH, SCR_HEIGHT, "learnopengl");
+    });
+    std::unique_ptr<Scene> scene;
+    gl::MeasureStartupStage("Scene", [&scene, &window]() {
+        scene = std::make_unique<Scene>(camera, window->GetWidth(), window->GetHeight());
+    });
     // ImGui は既存のコールバックを保存して連鎖させるので 必ず登録がすべて済んだ後に生成する
-    auto gui = std::make_unique<Gui>(window->Get());
+    std::unique_ptr<Gui> gui;
+    gl::MeasureStartupStage("GUI", [&gui, &window]() {
+        gui = std::make_unique<Gui>(window->Get());
+    });
 
     struct {
         float delta = 0.0f, last = 0.0f;

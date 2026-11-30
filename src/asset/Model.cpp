@@ -1,6 +1,7 @@
 #include "asset/Model.h"
 #include "asset/MeshDistanceField.h"
 #include "asset/MeshDistanceFieldCache.h"
+#include "debug/startup_timer.h"
 
 #include <assimp/anim.h>
 #include <iostream>
@@ -95,7 +96,10 @@ void Model::loadModel(const std::string &path) {
     boundsMin_ = glm::vec3(std::numeric_limits<float>::max());
     boundsMax_ = glm::vec3(std::numeric_limits<float>::lowest());
     accumulateBounds(root_, glm::mat4(1.0f));
-    buildStaticDistanceFields(root_, glm::mat4(1.0f));
+    {
+        gl::ScopedStartupTimer sdfTimer("SDF " + path);
+        buildStaticDistanceFields(root_, glm::mat4(1.0f));
+    }
 
     loadAnimations(scene);
 

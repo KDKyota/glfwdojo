@@ -1,5 +1,6 @@
 #include "render/ibl/IblBaker.h"
 
+#include "debug/startup_timer.h"
 #include "gl/RenderTarget.h"
 #include "gl/Shader.h"
 
@@ -25,7 +26,13 @@ IblMaps BakeIblMaps(const SceneGeometry &geometry, int viewportWidth, int viewpo
     /* --- 正距円筒図法の HDR を読み込む --- */
     stbi_set_flip_vertically_on_load(true);
     int width, height, nrComponents;
-    float *data = stbi_loadf("resources/textures/skybox/studio_small_03_4k.hdr", &width, &height, &nrComponents, 0);
+    // デコードは CPU だけで完結するので GPU の完了は待たない
+    float *data = MeasureStartupStage(
+        "IBL HDR decode",
+        [&]() {
+            return stbi_loadf("resources/textures/skybox/studio_small_03_4k.hdr", &width, &height, &nrComponents, 0);
+        },
+        false);
     if (!data) {
         std::cout << "ERROR::IBL:: Failed to load HDR environment map" << std::endl;
         return maps;

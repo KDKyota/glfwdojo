@@ -46,8 +46,8 @@ class ScopedStartupTimer {
  * @param build 計測対象の構築処理（ラムダ式として利用する想定）
  */
 template <typename F> 
-decltype(auto) MeasureStartupStage(const char *label, F &&build) {
-    ScopedStartupTimer timer(label);
+decltype(auto) MeasureStartupStage(const char *label, F &&build, const bool waitForGpu = true) {
+    ScopedStartupTimer timer(label, waitForGpu);
     return std::forward<F>(build)();
 }
 

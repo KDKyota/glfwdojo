@@ -29,7 +29,7 @@ std::shared_ptr<Texture> TextureCache::getEmbedded(const std::string &key, const
 }
 
 unsigned int TextureCache::loadCubemap(const std::vector<std::string> &faces, bool flip, ColorSpace colorSpace) {
-    stbi_set_flip_vertically_on_load(flip);
+    stbi_set_flip_vertically_on_load_thread(flip);
     unsigned int textureID;
     glGenTextures(1, &textureID);
     glBindTexture(GL_TEXTURE_CUBE_MAP, textureID);

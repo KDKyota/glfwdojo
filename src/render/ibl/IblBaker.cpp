@@ -24,7 +24,7 @@ IblMaps BakeIblMaps(const SceneGeometry &geometry, int viewportWidth, int viewpo
     IblMaps maps;
 
     /* --- 正距円筒図法の HDR を読み込む --- */
-    stbi_set_flip_vertically_on_load(true);
+    stbi_set_flip_vertically_on_load_thread(true);
     int width, height, nrComponents;
     // デコードは CPU だけで完結するので GPU の完了は待たない
     float *data = MeasureStartupStage(

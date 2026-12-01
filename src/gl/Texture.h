@@ -1,14 +1,7 @@
 #pragma once
 #include <string>
-
-// bool を並べると flip と取り違えるため enum にしている
-/**
- * @brief ピクセル値が sRGB エンコードされているか リニアなデータかを表す
- */
-enum class ColorSpace {
-    Linear,
-    SRGB
-};
+#include "ColorSpace.h"
+#include "DecodedImage.h"
 
 /**
  * @brief 画像を読み込み 2D テクスチャとして GPU へアップロードするクラス
@@ -25,6 +18,13 @@ class Texture {
     void uploadPixels(unsigned char *pixels, int width, int height, int channels);
 
   public:
+    /**
+     * @brief でコード済みの画像データを GPU へ転送する
+     * 
+     * @param decodedImage デコード済みの画像データ
+     */
+    explicit Texture(const DecodedImage &decodedImage);
+
     /**
      * @brief 画像ファイルを読み込んで GPU へ送る
      *

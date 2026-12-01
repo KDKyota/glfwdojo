@@ -70,6 +70,7 @@ add_executable(
   src/scene/TerrainMesh.cpp
   src/scene/SceneModels.cpp
   src/scene/SceneTerrain.cpp
+  src/gl/DecodedImage.cpp
   third_party/stb_image_impl.cpp)
 
 target_compile_features(glfwdojo PRIVATE cxx_std_17)
@@ -139,6 +140,7 @@ set(SHADER_SOURCES
     ${CMAKE_CURRENT_SOURCE_DIR}/shader_src/forward/skybox.vert
     # post
     ${CMAKE_CURRENT_SOURCE_DIR}/shader_src/post/blur.comp
+    ${CMAKE_CURRENT_SOURCE_DIR}/shader_src/post/blur.frag
     ${CMAKE_CURRENT_SOURCE_DIR}/shader_src/post/hdr.frag
     # ibl
     ${CMAKE_CURRENT_SOURCE_DIR}/shader_src/ibl/brdf_lut.frag

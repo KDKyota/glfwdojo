@@ -14,6 +14,11 @@ class TextureCache {
     // キーはパス + 色空間 パスだけだと同じ画像を別の色空間で読んだとき取り違える
     std::unordered_map<std::string, std::weak_ptr<Texture>> cache_;
 
+    /// @brief 引数の画像データがすでにキャッシュにあるかを調べる これにより既にキャッシュに存在する画像に対する不要なデコードをなくす
+    /// @param image デコード済み画像データ
+    /// @return bool
+    bool isInCache(DecodedImage image);
+
   public:
     /**
      * @brief キャッシュにあれば返し 無ければ読み込んで登録する

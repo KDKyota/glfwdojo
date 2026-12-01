@@ -1,7 +1,7 @@
-#include <glad/glad.h> // ← 最初に GLAD（OpenGL関数の定義）
+#include <glad/glad.h> 
 #include "gl/TextureCache.h"
-#include <stb_image.h> // ← stbi_load に必要
-#include <iostream>    // ← std::cout に必要
+#include <stb_image.h> 
+#include <iostream>    
 
 std::shared_ptr<Texture> TextureCache::get(const std::string &path, bool flip, ColorSpace colorSpace) {
     const std::string key = path + (colorSpace == ColorSpace::SRGB ? "|srgb" : "|linear");

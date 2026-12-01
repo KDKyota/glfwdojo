@@ -70,6 +70,7 @@ add_executable(
   src/scene/TerrainMesh.cpp
   src/scene/SceneModels.cpp
   src/scene/SceneTerrain.cpp
+  src/gl/DecodedImage.cpp
   third_party/stb_image_impl.cpp)
 
 target_compile_features(glfwdojo PRIVATE cxx_std_17)

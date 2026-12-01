@@ -24,6 +24,11 @@ void Texture::uploadPixels(unsigned char *pixels, int width, int height, int cha
     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
 }
 
+explicit Texture::Texture(const DecodedImage &decodedImage)
+    : path_(decodedImage.Path()), flip_(decodedImage.Flip()), colorSpace_(decodedImage.GetColorSpace()), id_(0) {
+    glGenTextures(1, &id_);
+    uploadPixels(decodedImage.Pixels(), decodedImage.Width(), decodedImage.Height(), decodedImage.Channels());
+}
 Texture::Texture(const char *path, bool flip, ColorSpace colorSpace)
     : id_(0), path_(path), flip_(flip), colorSpace_(colorSpace) {
     stbi_set_flip_vertically_on_load(flip);

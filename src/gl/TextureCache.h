@@ -4,6 +4,7 @@
 #include <memory>
 #include <vector>
 #include "gl/Texture.h"
+#include "gl/DecodedImage.h"
 
 /**
  * @brief 同じ画像を複数回ロードしないための Texture の弱参照キャッシュ
@@ -22,6 +23,13 @@ class TextureCache {
      * @param colorSpace 色かデータかを表す色空間
      */
     std::shared_ptr<Texture> get(const std::string &path, bool flip, ColorSpace colorSpace);
+
+    /**
+     * @brief デコード済み画像がキャッシュにあれば返し なければ登録 GPU へアップロードする
+     * 
+     * @param decodedImage デコード済みの画像データ
+     */
+    std::shared_ptr<Texture> getDecodedImage(const DecodedImage &decodedImage);
 
     /**
      * @brief glb の埋め込みテクスチャを キャッシュにあれば返し 無ければ読み込んで登録する

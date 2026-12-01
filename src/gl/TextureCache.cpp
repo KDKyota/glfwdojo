@@ -1,7 +1,7 @@
-#include <glad/glad.h> 
+#include <glad/glad.h>
 #include "gl/TextureCache.h"
-#include <stb_image.h> 
-#include <iostream>    
+#include <stb_image.h>
+#include <iostream>
 
 std::shared_ptr<Texture> TextureCache::get(const std::string &path, bool flip, ColorSpace colorSpace) {
     const std::string key = path + (colorSpace == ColorSpace::SRGB ? "|srgb" : "|linear");
@@ -15,8 +15,21 @@ std::shared_ptr<Texture> TextureCache::get(const std::string &path, bool flip, C
     }
 }
 
-std::shared_ptr<Texture> TextureCache::getEmbedded(const std::string &key, const unsigned char *data,
-                                                   int byteSize, bool flip, ColorSpace colorSpace) {
+std::shared_ptr<Texture> TextureCache::getDecodedImage(const DecodedImage &decodedImage) {
+    const std::string key =
+        decodedImage.Path() + (decodedImage.GetColorSpace() == ColorSpace::SRGB ? "|srgb" : "|linear"); // TODO 三つの get* 関数でこの部分が完全に重複するので private 関数化したい
+
+    if (auto tex = cache_[key].lock()) {
+        return tex;
+    } else {
+        std::shared_ptr<Texture> texture = std::make_shared<Texture>(decodedImage);
+        cache_[key] = texture;
+        return texture;
+    }
+}
+
+std::shared_ptr<Texture> TextureCache::getEmbedded(const std::string &key, const unsigned char *data, int byteSize,
+                                                   bool flip, ColorSpace colorSpace) {
     const std::string cacheKey = key + (colorSpace == ColorSpace::SRGB ? "|srgb" : "|linear");
 
     if (auto tex = cache_[cacheKey].lock()) {

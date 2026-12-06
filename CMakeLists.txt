@@ -1,4 +1,5 @@
-cmake_minimum_required(VERSION 3.20)
+# stdexec がエクスポートするターゲットは FILE_SET を使うので 3.23 以上が必要
+cmake_minimum_required(VERSION 3.23)
 project(glfwdojo)
 
 find_package(OpenGL REQUIRED)
@@ -10,6 +11,9 @@ find_package(assimp CONFIG REQUIRED)
 # を付けないと imgui 本体だけが入り、backends/imgui_impl_glfw.h などが インストールされないため、include
 # できずにビルドが失敗する。
 find_package(imgui CONFIG REQUIRED)
+# 起動時のリソース読み込みをワーカースレッドへ出すための sender/receiver ライブラリ
+# MSVC に必要な /Zc:__cplusplus /Zc:preprocessor などは STDEXEC::stdexec 側が付与する
+find_package(stdexec CONFIG REQUIRED)
 
 # SDF 焼き込みの計算部 Debug でも最適化を効かせるため別ターゲットにしている
 add_subdirectory(src/sdf)
@@ -73,7 +77,8 @@ add_executable(
   src/gl/DecodedImage.cpp
   third_party/stb_image_impl.cpp)
 
-target_compile_features(glfwdojo PRIVATE cxx_std_17)
+# stdexec が C++20 を要求する
+target_compile_features(glfwdojo PRIVATE cxx_std_20)
 
 target_compile_options(glfwdojo PRIVATE $<$<CXX_COMPILER_ID:MSVC>:/utf-8>)
 
@@ -87,7 +92,8 @@ set_source_files_properties(
              COMPILE_DEFINITIONS "_CRT_SECURE_NO_WARNINGS")
 
 target_link_libraries(glfwdojo PRIVATE OpenGL::GL glfw glm::glm glad::glad
-                                       assimp::assimp imgui::imgui sdf_builder)
+                                       assimp::assimp imgui::imgui sdf_builder
+                                       STDEXEC::stdexec)
 
 # FrameArena の効果測定用。OpenGL に依存しないので単体でビルド・実行できる
 add_executable(frame_arena_bench bench/frame_arena_bench.cpp)

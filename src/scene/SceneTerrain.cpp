@@ -9,6 +9,7 @@
 namespace gl
 {
 
+    // 呼び出し時に関数の戻り値を直接渡せるように&&を利用
     TerrainData::TerrainData(PreparedTerrain &&preparedTerrain, gl::PbrMaterial material)
         : heightField(std::move(preparedTerrain.heightField)), mesh(Mesh(std::move(preparedTerrain.meshData.vertices), std::move(preparedTerrain.meshData.indices), std::move(material), false)) {}
 
@@ -35,12 +36,12 @@ namespace gl
         
         stdexec::sync_wait(std::move(prepareTerrainTask));
 
-        for (const auto &terrain : preparedTerrains)
+        for (auto &prepared : preparedTerrains) // ループ内でstd::move(prepared)があるので &preparedにはconstを付けない
         {
             PbrMaterial material{};
-            material.baseColorMap = cache.getDecodedImage(terrain->decodedColorMap);
+            material.baseColorMap = cache.getDecodedImage(prepared->decodedColorMap);
             material.roughness = 0.85f;
-            terrains_.push_back(std::make_unique<TerrainData>(std::move(terrain), std::move(material)));
+            terrains_.push_back(std::make_unique<TerrainData>(std::move(prepared.value()), std::move(material)));
         }
         
         

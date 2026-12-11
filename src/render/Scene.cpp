@@ -12,6 +12,8 @@
 #include <cstddef>
 #include <glm/gtc/matrix_transform.hpp>
 #include <glm/gtc/type_ptr.hpp>
+#include <stdexec/execution.hpp>
+#include <exec/static_thread_pool.hpp>
 
 namespace {
 // 全パスが view / projection を読む binding
@@ -25,7 +27,21 @@ Scene::Scene(std::shared_ptr<Camera> camera, int scrWidth, int scrHeight)
       // 注意: 計測用のラムダは一時オブジェクトを直接 return すること 名前付き変数を返すとムーブが必要になる
       geometry_(gl::MeasureStartupStage("Geometry", [this]() { return gl::SceneGeometry(cache_); })),
       models_(gl::MeasureStartupStage("Models", [this]() { return gl::SceneModels(cache_, sdfCache_); })),
-      terrain_(gl::MeasureStartupStage("Terrain", [this]() { return gl::SceneTerrain(cache_); })),
+      terrain_(gl::MeasureStartupStage("Terrain", [this]() { 
+        exec::static_thread_pool pool(2); // 今はスレッド数が少なくて十分だけど地形の数が増えれば見直す必要がある
+        auto scheduler = pool.get_scheduler();
+
+        std::vector<std::optional<gl::PreparedTerrain>> preparedTerrains(gl::layout::heightMapSpawns.size());
+        // 準備作業を並列化（現時点では地形が一つしかないのであまり意味はない）
+        auto prepareTerrainTask = stdexec::schedule(scheduler)
+            | stdexec::bulk(stdexec::par, gl::layout::heightMapSpawns.size(), [&](std::size_t i){
+                preparedTerrains[i] = gl::PrepareTerrain(gl::layout::heightMapSpawns[i]);
+            });
+        
+        stdexec::sync_wait(std::move(prepareTerrainTask));
+
+        return gl::SceneTerrain(cache_, std::move(preparedTerrains)); })),
+
       gBuffer_(scrWidth, scrHeight), hdrTarget_(scrWidth, scrHeight),
       // 注意: 深度を Blit で受け渡すので反射ターゲットと反射用 G-Buffer は同じサイズにすること
       reflectionTarget_(scrWidth / kReflectionResolutionDivisor, scrHeight / kReflectionResolutionDivisor),

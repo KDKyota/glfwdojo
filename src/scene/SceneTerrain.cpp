@@ -1,10 +1,7 @@
 #include "SceneTerrain.h"
 #include <iostream>
 #include <memory>
-#include <stdexec/execution.hpp>
-#include <exec/static_thread_pool.hpp>
 #include <vector>
-#include <optional>
 
 namespace gl
 {
@@ -21,20 +18,8 @@ namespace gl
         return mesh;
     } */
 
-    SceneTerrain::SceneTerrain(TextureCache &cache)
+    SceneTerrain::SceneTerrain(TextureCache &cache, std::vector<std::optional<PreparedTerrain>> &&preparedTerrains)
     {
-
-        exec::static_thread_pool pool(2); // 今はスレッド数が少なくて十分だけど地形の数が増えれば見直す必要がある
-        auto scheduler = pool.get_scheduler();
-
-        std::vector<std::optional<PreparedTerrain>> preparedTerrains(layout::heightMapSpawns.size());
-        // 準備作業を並列化（現時点では地形が一つしかないのであまり意味はない）
-        auto prepareTerrainTask = stdexec::schedule(scheduler)
-            | stdexec::bulk(stdexec::par, layout::heightMapSpawns.size(), [&](std::size_t i){
-                preparedTerrains[i] = PrepareTerrain(layout::heightMapSpawns[i]);
-            });
-        
-        stdexec::sync_wait(std::move(prepareTerrainTask));
 
         for (auto &prepared : preparedTerrains) // ループ内でstd::move(prepared)があるので &preparedにはconstを付けない
         {

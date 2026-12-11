@@ -24,7 +24,7 @@ namespace gl
         for (auto &prepared : preparedTerrains) // ループ内でstd::move(prepared)があるので &preparedにはconstを付けない
         {
             PbrMaterial material{};
-            material.baseColorMap = cache.getDecodedImage(prepared->decodedColorMap);
+            material.baseColorMap = cache.getDecodedImage(prepared.value().decodedColorMap);
             material.roughness = 0.85f;
             terrains_.push_back(std::make_unique<TerrainData>(std::move(prepared.value()), std::move(material)));
         }

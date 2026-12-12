@@ -75,6 +75,7 @@ add_executable(
   src/scene/SceneModels.cpp
   src/scene/SceneTerrain.cpp
   src/gl/DecodedImage.cpp
+  src/gl/DecodedHDR.cpp
   third_party/stb_image_impl.cpp)
 
 # stdexec が C++20 を要求する

@@ -20,33 +20,18 @@ constexpr unsigned int kBrdfLutSize = 512;
 
 } // namespace
 
-IblMaps BakeIblMaps(const SceneGeometry &geometry, int viewportWidth, int viewportHeight) {
+IblMaps BakeIblMaps(const SceneGeometry &geometry, int viewportWidth, int viewportHeight, const DecodedHDR &decodedHdr) {
     IblMaps maps;
 
-    /* --- 正距円筒図法の HDR を読み込む --- */
-    stbi_set_flip_vertically_on_load_thread(true);
-    int width, height, nrComponents;
-    // デコードは CPU だけで完結するので GPU の完了は待たない
-    float *data = MeasureStartupStage(
-        "IBL HDR decode",
-        [&]() {
-            return stbi_loadf("resources/textures/skybox/studio_small_03_4k.hdr", &width, &height, &nrComponents, 0);
-        },
-        false);
-    if (!data) {
-        std::cout << "ERROR::IBL:: Failed to load HDR environment map" << std::endl;
-        return maps;
-    }
     // 焼き終われば用済みなのでここのスコープに閉じる
     TextureHandle hdrTexture;
     hdrTexture.create();
     glBindTexture(GL_TEXTURE_2D, hdrTexture);
-    glTexImage2D(GL_TEXTURE_2D, 0, GL_RGB16F, width, height, 0, GL_RGB, GL_FLOAT, data);
+    glTexImage2D(GL_TEXTURE_2D, 0, GL_RGB16F, decodedHdr.Width(), decodedHdr.Height(), 0, GL_RGB, GL_FLOAT, decodedHdr.Pixels());
     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
-    stbi_image_free(data);
 
     Shader equirectToCubemapShader("cubemap_capture.vert", "equirectangular_to_cubemap.frag");
     Shader irradianceShader("cubemap_capture.vert", "irradiance_convolution.frag");

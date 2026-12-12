@@ -1,6 +1,7 @@
 #pragma once
 #include "render/SceneGeometry.h"
 #include "render/ibl/IblMaps.h"
+#include "gl/DecodedHDR.h"
 
 namespace gl {
 
@@ -10,6 +11,6 @@ namespace gl {
  * @param geometry 焼き込みでスカイボックス用の立方体と全画面クアッドを描くために使う
  * @param viewportWidth,viewportHeight 焼き終えたあとに戻す画面解像度
  */
-IblMaps BakeIblMaps(const SceneGeometry &geometry, int viewportWidth, int viewportHeight);
+IblMaps BakeIblMaps(const SceneGeometry &geometry, int viewportWidth, int viewportHeight, const DecodedHDR &decodedHdr);
 
 } // namespace gl

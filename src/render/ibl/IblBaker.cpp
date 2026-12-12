@@ -23,6 +23,12 @@ constexpr unsigned int kBrdfLutSize = 512;
 IblMaps BakeIblMaps(const SceneGeometry &geometry, int viewportWidth, int viewportHeight, const DecodedHDR &decodedHdr) {
     IblMaps maps;
 
+    if (!decodedHdr.Pixels()) 
+    {
+        std::cout << "ERROR::IBL:: Failed to load HDR environment map" << std::endl;
+        return maps;
+     }
+
     // 焼き終われば用済みなのでここのスコープに閉じる
     TextureHandle hdrTexture;
     hdrTexture.create();

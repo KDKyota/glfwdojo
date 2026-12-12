@@ -32,6 +32,8 @@
 #include <glm/glm.hpp>
 #include <memory>
 #include <vector>
+#include <utility>
+#include <exec/static_thread_pool.hpp>
 
 /**
  * @brief シーンのジオメトリ・ライト・レンダーパイプライン全体を所有し 1フレームの描画を統括する
@@ -85,6 +87,11 @@ class Scene {
     TextureCache cache_;
     gl::MeshDistanceFieldCache sdfCache_;
     gl::RenderSettings settings_;
+
+    exec::static_thread_pool pool_{};
+    decltype(gl::StartPrepareTerrain( // 関数の型だけをコンパイル時に取得する
+      std::declval<exec::static_thread_pool::scheduler>() // オブジェクトを生成せずに型schedulerの値を使う
+    )) terrainPrepareSender_;
 
     gl::CollisionWorld colliders_; // 壁と立方体を直方体として持つ
     gl::SceneGeometry geometry_;

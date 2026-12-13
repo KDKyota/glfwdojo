@@ -77,10 +77,13 @@ Model::Model(const std::string &path, TextureCache &cache, gl::MeshDistanceField
 
 void Model::loadModel(const std::string &path) {
     Assimp::Importer importer;
-    // LimitBoneWeights は1頂点あたりの影響を4本へ切り詰める gl::Vertex の枠と一致させるため必須
-    const aiScene *scene =
-        importer.ReadFile(path, aiProcess_Triangulate | aiProcess_FlipUVs | aiProcess_CalcTangentSpace |
-                                    aiProcess_GenSmoothNormals | aiProcess_LimitBoneWeights);
+    const aiScene *scene = nullptr;
+    {
+        gl::ScopedStartupTimer importTimer("Import " + path, false);
+        // LimitBoneWeights は1頂点あたりの影響を4本へ切り詰める gl::Vertex の枠と一致させるため必須
+        scene = importer.ReadFile(path, aiProcess_Triangulate | aiProcess_FlipUVs | aiProcess_CalcTangentSpace |
+                                            aiProcess_GenSmoothNormals | aiProcess_LimitBoneWeights);
+    }
     if (!scene || scene->mFlags & AI_SCENE_FLAGS_INCOMPLETE || !scene->mRootNode) {
         throw std::runtime_error("ERROR::ASSIMP::" + std::string(importer.GetErrorString()));
     }
@@ -88,7 +91,10 @@ void Model::loadModel(const std::string &path) {
     directory_ = (slash == std::string::npos) ? "" : path.substr(0, slash);
 
     globalInverseTransform_ = glm::inverse(toGlm(scene->mRootNode->mTransformation));
-    root_ = processNode(scene->mRootNode, scene);
+    {
+        gl::ScopedStartupTimer meshTimer("Meshes " + path);
+        root_ = processNode(scene->mRootNode, scene);
+    }
 
     if (static_cast<int>(bones_.size()) > kMaxBones)
         throw std::runtime_error("Too many bones: " + path + " (" + std::to_string(bones_.size()) + ") ");
@@ -116,7 +122,7 @@ void Model::loadModel(const std::string &path) {
             std::cout << "  rotations: " << channel.second.rotations.size() << std::endl;
             std::cout << "  scales: " << channel.second.scales.size() << std::endl;
         }
-        
+
     }*/
 
     boneMatrices_.assign(bones_.size(), glm::mat4(1.0f));
@@ -389,11 +395,11 @@ void Model::Draw(gl::Shader &shader, const glm::mat4 &modelMatrix) const {
     shader.setBool("hasBones", false);
 }
 
-void Model::drawNode(const ModelNode &node, const glm::mat4 &parentTransform, const glm::mat4 &skinnedWorldTransform, gl::Shader &shader) const {
+void Model::drawNode(const ModelNode &node, const glm::mat4 &parentTransform, const glm::mat4 &skinnedWorldTransform,
+                     gl::Shader &shader) const {
     // updateBoneMatrices と同じ変換を辿らないと アニメーションするノードにぶら下がる
     // 非スキンメッシュだけがバインドポーズに取り残される
     const glm::mat4 worldTransform = parentTransform * nodePoseToMatrix(currentPose_.at(node.name));
-
 
     for (const unsigned int index : node.meshIndices) {
         const Mesh &mesh = meshes_[index];
@@ -446,33 +452,27 @@ void Model::loadAnimations(const aiScene *scene) {
     if (!animations_.empty()) activeAnimation_ = 0;
 }
 
-//glm::mat4 Model::nodeTransform(const ModelNode &node, float time) const {
-//    if (activeAnimation_ < 0) return node.localTransform;
+// glm::mat4 Model::nodeTransform(const ModelNode &node, float time) const {
+//     if (activeAnimation_ < 0) return node.localTransform;
 //
-//    const Animation &animation = animations_[activeAnimation_];
-//    const auto found = animation.channels.find(node.name);
-//    if (found == animation.channels.end()) return node.localTransform;
+//     const Animation &animation = animations_[activeAnimation_];
+//     const auto found = animation.channels.find(node.name);
+//     if (found == animation.channels.end()) return node.localTransform;
 //
-//    const NodeAnimation &channel = found->second;
-//    const glm::vec3 position = sampleVec3(channel.positions, time, glm::vec3(0.0f));
-//    const glm::quat rotation = sampleQuat(channel.rotations, time);
-//    const glm::vec3 scale = sampleVec3(channel.scales, time, glm::vec3(1.0f));
+//     const NodeAnimation &channel = found->second;
+//     const glm::vec3 position = sampleVec3(channel.positions, time, glm::vec3(0.0f));
+//     const glm::quat rotation = sampleQuat(channel.rotations, time);
+//     const glm::vec3 scale = sampleVec3(channel.scales, time, glm::vec3(1.0f));
 //
-//    return glm::translate(glm::mat4(1.0f), position) * glm::mat4_cast(rotation) * glm::scale(glm::mat4(1.0f), scale);
-//}
+//     return glm::translate(glm::mat4(1.0f), position) * glm::mat4_cast(rotation) * glm::scale(glm::mat4(1.0f), scale);
+// }
 
 NodePose Model::nodePose(const ModelNode &node, float time) const {
     NodePose pose;
     if (activeAnimation_ < 0) {
         glm::vec3 skew;
         glm::vec4 perspective;
-        glm::decompose(
-            node.localTransform,
-            pose.scale,
-            pose.rotation,
-            pose.translation,
-            skew,
-            perspective);
+        glm::decompose(node.localTransform, pose.scale, pose.rotation, pose.translation, skew, perspective);
         return pose;
     }
 
@@ -481,13 +481,7 @@ NodePose Model::nodePose(const ModelNode &node, float time) const {
     if (found == animation.channels.end()) {
         glm::vec3 skew;
         glm::vec4 perspective;
-        glm::decompose(
-            node.localTransform,
-            pose.scale,
-            pose.rotation,
-            pose.translation,
-            skew,
-            perspective);
+        glm::decompose(node.localTransform, pose.scale, pose.rotation, pose.translation, skew, perspective);
         return pose;
     }
     const NodeAnimation &channel = found->second;
@@ -498,12 +492,13 @@ NodePose Model::nodePose(const ModelNode &node, float time) const {
 }
 
 glm::mat4 Model::nodePoseToMatrix(const NodePose &pose) const {
-    return glm::translate(glm::mat4(1.0f), pose.translation) * glm::mat4_cast(pose.rotation) * glm::scale(glm::mat4(1.0f), pose.scale);
+    return glm::translate(glm::mat4(1.0f), pose.translation) * glm::mat4_cast(pose.rotation) *
+           glm::scale(glm::mat4(1.0f), pose.scale);
 }
 
 /// ルートには親がないので 掛けても影響がない glm::mat4(1.0f) を第二引数として渡す
 void Model::updateBoneMatrices(const ModelNode &node, const glm::mat4 &parentTransform, float time) {
-    
+
     const auto found = bones_.find(node.name);
     NodePose &currentPose = currentPose_[node.name] = nodePose(node, time);
 
@@ -528,8 +523,6 @@ void Model::updateBoneMatrices(const ModelNode &node, const glm::mat4 &parentTra
         updateBoneMatrices(child, globalTransform, time);
 }
 
-
-
 void Model::UpdateAnimation(float deltaTime) {
     if (activeAnimation_ < 0 || boneMatrices_.empty()) return;
 
@@ -540,11 +533,9 @@ void Model::UpdateAnimation(float deltaTime) {
 
     blendWeight_ = std::min(blendElapsedTime_ / kBlendDuration, 1.0f);
 
-    if (!isLoopAnimation_ && isAnimationFinished()) 
-        animationTime_ = animation.duration;
-    
-    if (isLoopAnimation_ && animation.duration > 0.0f)
-        animationTime_ = std::fmod(animationTime_, animation.duration);
+    if (!isLoopAnimation_ && isAnimationFinished()) animationTime_ = animation.duration;
+
+    if (isLoopAnimation_ && animation.duration > 0.0f) animationTime_ = std::fmod(animationTime_, animation.duration);
 
     updateBoneMatrices(root_, glm::mat4(1.0f), animationTime_);
     uploadBoneMatrices();

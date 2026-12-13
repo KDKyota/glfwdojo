@@ -78,7 +78,7 @@ Model::Model(const std::string &path, TextureCache &cache, gl::MeshDistanceField
 void Model::loadModel(const std::string &path) {
     Assimp::Importer importer;
     const aiScene *scene = nullptr;
-    {
+    { // assimpの読み込み処理
         gl::ScopedStartupTimer importTimer("Import " + path, false);
         // LimitBoneWeights は1頂点あたりの影響を4本へ切り詰める gl::Vertex の枠と一致させるため必須
         scene = importer.ReadFile(path, aiProcess_Triangulate | aiProcess_FlipUVs | aiProcess_CalcTangentSpace |
@@ -87,22 +87,24 @@ void Model::loadModel(const std::string &path) {
     if (!scene || scene->mFlags & AI_SCENE_FLAGS_INCOMPLETE || !scene->mRootNode) {
         throw std::runtime_error("ERROR::ASSIMP::" + std::string(importer.GetErrorString()));
     }
-    const size_t slash = path.find_last_of("/\\");
+    const size_t slash = path.find_last_of("/\\"); // '/'または'\'が最後に出現する位置を探す
     directory_ = (slash == std::string::npos) ? "" : path.substr(0, slash);
 
+    // グローバルからローカル空間への逆変換行列
     globalInverseTransform_ = glm::inverse(toGlm(scene->mRootNode->mTransformation));
-    {
+    { // ノードの処理
         gl::ScopedStartupTimer meshTimer("Meshes " + path);
         root_ = processNode(scene->mRootNode, scene);
     }
 
-    if (static_cast<int>(bones_.size()) > kMaxBones)
+    if (static_cast<int>(bones_.size()) > kMaxBones) // ボーンの数がMaxを超えればエラー出力
         throw std::runtime_error("Too many bones: " + path + " (" + std::to_string(bones_.size()) + ") ");
 
+    // モデルのAABBを計算
     boundsMin_ = glm::vec3(std::numeric_limits<float>::max());
     boundsMax_ = glm::vec3(std::numeric_limits<float>::lowest());
     accumulateBounds(root_, glm::mat4(1.0f));
-    {
+    { // SDFの距離場を作成
         gl::ScopedStartupTimer sdfTimer("SDF " + path);
         buildStaticDistanceFields(root_, glm::mat4(1.0f));
     }

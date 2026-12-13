@@ -10,6 +10,8 @@
 
 #include <algorithm>
 #include <cstddef>
+#include <cstdint>
+#include <thread>
 #include <glm/gtc/matrix_transform.hpp>
 #include <glm/gtc/type_ptr.hpp>
 #include <stdexec/execution.hpp>
@@ -20,6 +22,19 @@ namespace {
 constexpr GLuint kMatricesUboBinding = 0;
 // 反射の解像度を画面の何分の1にするか 上げるとシーンをもう一度描く画素数がそのぶん減る
 constexpr int kReflectionResolutionDivisor = 2;
+
+// longTaskPool_ で同時に走らせる長い仕事の数と
+constexpr std::uint32_t kLongTaskThreadCount = 2;
+// longTaskPool_で走らせるタスクの占有するスレッド番号
+constexpr std::uint32_t kTerrainPrepareThread = 0;
+constexpr std::uint32_t kIblHdrDecodeThread = 1;
+
+/// bulkTaskPool_ のスレッド数 メインスレッドと長い仕事のぶんのコアを空けておく
+std::uint32_t computeBulkTaskThreadCount() {
+    const std::uint32_t hardwareThreads = std::thread::hardware_concurrency();
+    const std::uint32_t reservedThreads = 1 + kLongTaskThreadCount;
+    return hardwareThreads > reservedThreads ? hardwareThreads - reservedThreads : 1;
+}
 } // namespace
 
 Scene::Scene(std::shared_ptr<Camera> camera, int scrWidth, int scrHeight)

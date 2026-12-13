@@ -6,6 +6,9 @@
 #include <glm/glm.hpp>
 #include <memory>
 #include <vector>
+#include <stdexec/execution.hpp>
+#include <exec/static_thread_pool.hpp>
+#include <exec/ensure_started.hpp>
 
 namespace gl {
 
@@ -16,7 +19,7 @@ namespace gl {
  */
 class SceneGeometry {
   public:
-    explicit SceneGeometry(TextureCache &cache);
+    explicit SceneGeometry(TextureCache &cache, exec::static_thread_pool::scheduler scheduler);
 
     void DrawCubes(Shader &shader) const;
     void DrawFloor(Shader &shader) const;
@@ -38,7 +41,7 @@ class SceneGeometry {
   private:
     /// VAO を組み立て 頂点属性 location を設定する
     void initMesh();
-    void initTextures(TextureCache &cache);
+    void initTextures(TextureCache &cache, exec::static_thread_pool::scheduler scheduler);
 
     /* メッシュのVAO / VBO / EBO */
     VertexArrayHandle cubeVAO_, planeVAO_, transparentVAO_, quadVAO_, skyboxVAO_, wallVAO_, terrainVAO_;

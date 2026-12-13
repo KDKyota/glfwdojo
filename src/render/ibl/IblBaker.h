@@ -2,6 +2,7 @@
 #include "render/SceneGeometry.h"
 #include "render/ibl/IblMaps.h"
 #include "gl/DecodedHDR.h"
+#include "debug/startup_timer.h"
 #include <optional>
 #include <stdexec/execution.hpp>
 #include <exec/static_thread_pool.hpp>
@@ -21,11 +22,15 @@ IblMaps BakeIblMaps(const SceneGeometry &geometry, int viewportWidth, int viewpo
 /// @brief BakeIblMapsの前に行う準備段階
 /// @param scheduler 並列処理のスケジューラー
 /// @return Ibl準備の並列処理センダー
-inline auto startBakeIblMaps(exec::static_thread_pool::scheduler scheduler)
+inline auto StartBakeIblMaps(exec::static_thread_pool::scheduler scheduler)
 {
     return stdexec::schedule(scheduler)
         | stdexec::then([] {
-            return DecodedHDR::FromFile("resources/textures/skybox/studio_small_03_4k.hdr", true);
+            // 注意: ワーカースレッドには GL コンテキストがないので GPU の完了は待たない
+            return MeasureStartupStage(
+                "IBL HDR decode",
+                [] { return DecodedHDR::FromFile("resources/textures/skybox/studio_small_03_4k.hdr", true); },
+                false);
         })
         | exec::ensure_started();
 }

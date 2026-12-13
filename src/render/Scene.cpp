@@ -25,8 +25,9 @@ constexpr int kReflectionResolutionDivisor = 2;
 Scene::Scene(std::shared_ptr<Camera> camera, int scrWidth, int scrHeight)
     : scrWidth_(scrWidth), scrHeight_(scrHeight), camera_(camera),
       terrainPrepareSender_(gl::StartPrepareTerrain(pool_.get_scheduler())),
+      bakeIblPrepareSender_(gl::StartBakeIblMaps(pool_.get_scheduler())),
       // 注意: 計測用のラムダは一時オブジェクトを直接 return すること 名前付き変数を返すとムーブが必要になる
-      geometry_(gl::MeasureStartupStage("Geometry", [this]() { return gl::SceneGeometry(cache_); })),
+      geometry_(gl::MeasureStartupStage("Geometry", [this]() { return gl::SceneGeometry(cache_, pool_.get_scheduler()); })),
       models_(gl::MeasureStartupStage("Models", [this]() { return gl::SceneModels(cache_, sdfCache_); })),
       terrain_(gl::MeasureStartupStage("Terrain", [this]() { 
         auto [prepareTerrainResult] = stdexec::sync_wait(std::move(terrainPrepareSender_)).value();

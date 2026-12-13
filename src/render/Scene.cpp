@@ -41,8 +41,10 @@ Scene::Scene(std::shared_ptr<Camera> camera, int scrWidth, int scrHeight)
       // SDF は数m規模の低周波な遮蔽しか拾わないので半解像度で足りる
       sdfOcclusionTarget_(scrWidth / 2, scrHeight / 2, "SDF_OCCLUSION", 2),
       // skyboxVAO と screen quad が必要なので geometry_ より後に置くこと
-      iblMaps_(gl::MeasureStartupStage(
-          "IBL", [this, scrWidth, scrHeight]() { return gl::BakeIblMaps(geometry_, scrWidth, scrHeight, DecodedHDR::FromFile("resources/textures/skybox/studio_small_03_4k.hdr", true)); })),
+      iblMaps_(gl::MeasureStartupStage("IBL", [this, scrWidth, scrHeight]() { 
+        auto [prepareBakeIblResult] = stdexec::sync_wait(std::move(bakeIblPrepareSender_)).value();
+        return gl::BakeIblMaps(geometry_, scrWidth, scrHeight, prepareBakeIblResult); 
+        })),
       // models_ が先に構築されている前提（Scene.h でのメンバ宣言順を参照）
       sdfOcclusionPass_(
           gl::MeasureStartupStage("SdfOcclusionPass", [this]() { return gl::SdfOcclusionPass(models_); })),

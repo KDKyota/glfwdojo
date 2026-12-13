@@ -5,6 +5,7 @@
 #include "gl/GlHandle.h"
 #include "gl/NoiseTexture.h"
 #include "gl/TextureCache.h"
+#include "render/ibl/IblBaker.h"
 #include "render/GeometryData.h"
 #include "render/RenderSettings.h"
 #include "render/RenderView.h"
@@ -92,6 +93,10 @@ class Scene {
     decltype(gl::StartPrepareTerrain( // 関数の型だけをコンパイル時に取得する
       std::declval<exec::static_thread_pool::scheduler>() // オブジェクトを生成せずに型schedulerの値を使う
     )) terrainPrepareSender_;
+
+    decltype(gl::StartBakeIblMaps(
+      std::declval<exec::static_thread_pool::scheduler>()
+    )) bakeIblPrepareSender_;
 
     gl::CollisionWorld colliders_; // 壁と立方体を直方体として持つ
     gl::SceneGeometry geometry_;

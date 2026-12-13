@@ -89,7 +89,11 @@ class Scene {
     gl::MeshDistanceFieldCache sdfCache_;
     gl::RenderSettings settings_;
 
-    exec::static_thread_pool pool_{};
+    // 先に開始して後で受け取る長いタスク用のpool 仕事ごとにスレッドを指名することで短いタスクを待たせないようにする
+    exec::static_thread_pool longTaskPool_;
+    // その場でbulkして待つ短い仕事用
+    exec::static_thread_pool bulkTaskPool_;
+
     decltype(gl::StartPrepareTerrain( // 関数の型だけをコンパイル時に取得する
       std::declval<exec::static_thread_pool::scheduler>() // オブジェクトを生成せずに型schedulerの値を使う
     )) terrainPrepareSender_;

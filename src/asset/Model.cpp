@@ -70,20 +70,27 @@ glm::quat sampleQuat(const std::vector<AnimationKey<glm::quat>> &keys, float tim
 }
 } // namespace
 
-Model::Model(const std::string &path, TextureCache &cache, gl::MeshDistanceFieldCache &sdfCache)
+Model::Model(const std::string &path, TextureCache &cache, gl::MeshDistanceFieldCache &sdfCache,
+             std::unique_ptr<Assimp::Importer> importer)
     : path_(path), cache_(cache), sdfCache_(sdfCache) {
-    loadModel(path);
+    loadModel(path, *importer);
 }
 
-void Model::loadModel(const std::string &path) {
-    Assimp::Importer importer;
-    const aiScene *scene = nullptr;
+std::unique_ptr<Assimp::Importer> ImportModelFile(const std::string &path)
+{
+    std::unique_ptr<Assimp::Importer> importer = std::make_unique<Assimp::Importer>();
     { // assimpの読み込み処理
         gl::ScopedStartupTimer importTimer("Import " + path, false);
         // LimitBoneWeights は1頂点あたりの影響を4本へ切り詰める gl::Vertex の枠と一致させるため必須
-        scene = importer.ReadFile(path, aiProcess_Triangulate | aiProcess_FlipUVs | aiProcess_CalcTangentSpace |
+        importer->ReadFile(path, aiProcess_Triangulate | aiProcess_FlipUVs | aiProcess_CalcTangentSpace |
                                             aiProcess_GenSmoothNormals | aiProcess_LimitBoneWeights);
     }
+    return importer;
+}
+
+void Model::loadModel(const std::string &path, const Assimp::Importer &importer) {
+    const aiScene *scene = importer.GetScene();
+    
     if (!scene || scene->mFlags & AI_SCENE_FLAGS_INCOMPLETE || !scene->mRootNode) {
         throw std::runtime_error("ERROR::ASSIMP::" + std::string(importer.GetErrorString()));
     }

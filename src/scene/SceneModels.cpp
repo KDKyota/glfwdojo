@@ -11,7 +11,7 @@ namespace gl {
 SceneModels::SceneModels(TextureCache &cache, MeshDistanceFieldCache &sdfCache) {
     for (const layout::ModelSpawn &spawn : layout::modelSpawns) {
         try {
-            models_.push_back(std::make_unique<Model>(spawn.path, cache, sdfCache));
+            models_.push_back(std::make_unique<Model>(spawn.path, cache, sdfCache, ImportModelFile(spawn.path)));
         } catch (const std::exception &e) {
             std::cout << "Skipped model: " << spawn.path << " (" << e.what() << ")" << std::endl;
             continue;

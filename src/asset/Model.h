@@ -153,6 +153,7 @@ class Model {
     float animationTime_ = 0.0f; // アニメーションの再生時間
     bool isLoopAnimation_ = true; // ループ再生するかどうか
     float playbackSpeed_ = 1.0f; // 再生速度の倍率
+    float playbackSpeed_ = 1.0f;  // 再生速度の倍率
 
     // アニメーションのクロスフェード用
     Pose currentPose_;
@@ -211,6 +212,6 @@ class Model {
     void updateBoneMatrices(const ModelNode &node, const glm::mat4 &parentTransform, float time);
 };
 
-/// @brief モデルファイルを読み込み Assimp::Impoterを返す
-/// @note Assimp::Impoter はコピー・ムーブが禁止されているのでスマートポインターで管理
+/// @brief モデルファイルを読み込み Assimp::importerを返す
+/// @note Assimp::importer はコピー・ムーブが禁止されているのでスマートポインターで管理
 std::unique_ptr<Assimp::Importer> ImportModelFile(const std::string &path);

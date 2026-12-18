@@ -89,9 +89,11 @@ class Scene {
     gl::MeshDistanceFieldCache sdfCache_;
     gl::RenderSettings settings_;
 
-    // 先に開始して後で受け取る長いタスク用のpool 仕事ごとにスレッドを指名することで短いタスクを待たせないようにする
-    exec::static_thread_pool longTaskPool_;
-    // その場でbulkして待つ短い仕事用
+    // 先に開始して後で受け取る長い仕事は 別の仕事と同じスレッドに並ばないよう仕事ごとに専用のプールを持たせること
+    exec::static_thread_pool terrainPreparePool_;
+    exec::static_thread_pool iblHdrDecodePool_;
+    exec::static_thread_pool modelImportPool_;
+    // その場で bulk して待つ短い仕事用
     exec::static_thread_pool bulkTaskPool_;
 
     decltype(gl::StartPrepareTerrain( // 関数の型だけをコンパイル時に取得する
@@ -101,6 +103,10 @@ class Scene {
     decltype(gl::StartBakeIblMaps(
       std::declval<exec::static_thread_pool::scheduler>()
     )) bakeIblPrepareSender_;
+
+    decltype(gl::StartImportModel(
+      std::declval<exec::static_thread_pool::scheduler>()
+    )) ImportModelSender_;
 
     gl::CollisionWorld colliders_; // 壁と立方体を直方体として持つ
     gl::SceneGeometry geometry_;

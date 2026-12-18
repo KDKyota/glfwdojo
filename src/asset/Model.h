@@ -153,7 +153,6 @@ class Model {
     float animationTime_ = 0.0f; // アニメーションの再生時間
     bool isLoopAnimation_ = true; // ループ再生するかどうか
     float playbackSpeed_ = 1.0f; // 再生速度の倍率
-    float playbackSpeed_ = 1.0f;  // 再生速度の倍率
 
     // アニメーションのクロスフェード用
     Pose currentPose_;

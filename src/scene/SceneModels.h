@@ -7,6 +7,10 @@
 #include <glm/glm.hpp>
 #include <memory>
 #include <vector>
+#include <stdexec/execution.hpp>
+#include <exec/static_thread_pool.hpp>
+#include <exec/ensure_started.hpp>
+#include "scene/SceneLayout.h"
 
 namespace gl {
 

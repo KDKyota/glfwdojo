@@ -87,7 +87,7 @@ inline auto StartImportModel(exec::static_thread_pool::scheduler scheduler)
             std::vector<std::unique_ptr<Assimp::Importer>> prepareImportModel(gl::layout::modelSpawns.size());
             return prepareImportModel;
         })
-        | stdexec::bulk(stdexec::par, gl::layout::modelSpawns.size(), [](std::size_t i, std::vector<std::unique_ptr<Assimp::Importer>> prepared){
+        | stdexec::bulk(stdexec::par, gl::layout::modelSpawns.size(), [](std::size_t i, std::vector<std::unique_ptr<Assimp::Importer>> &prepared){
             prepared[i] = ImportModelFile(gl::layout::modelSpawns[i].path);
         }
         )

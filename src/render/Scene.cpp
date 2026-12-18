@@ -23,16 +23,22 @@ constexpr GLuint kMatricesUboBinding = 0;
 // 反射の解像度を画面の何分の1にするか 上げるとシーンをもう一度描く画素数がそのぶん減る
 constexpr int kReflectionResolutionDivisor = 2;
 
-// longTaskPool_ で同時に走らせる長い仕事の数と
-constexpr std::uint32_t kLongTaskThreadCount = 2;
-// longTaskPool_で走らせるタスクの占有するスレッド番号
-constexpr std::uint32_t kTerrainPrepareThread = 0;
-constexpr std::uint32_t kIblHdrDecodeThread = 1;
+// IBL の HDR は 1 枚だけなのでデコード用のプールも 1 スレッドで足りる
+constexpr std::uint32_t kIblHdrDecodeThreadCount = 1;
+
+/// 長い仕事用のプールのスレッド数 bulk の要素がそれぞれ別のスレッドに乗るよう要素数ぶん用意する
+std::uint32_t threadCountForTasks(std::size_t taskCount) {
+    return taskCount > 0 ? static_cast<std::uint32_t>(taskCount) : 1;
+}
+
+std::uint32_t terrainPrepareThreadCount() { return threadCountForTasks(gl::layout::heightMapSpawns.size()); }
+std::uint32_t modelImportThreadCount() { return threadCountForTasks(gl::layout::modelSpawns.size()); }
 
 /// bulkTaskPool_ のスレッド数 メインスレッドと長い仕事のぶんのコアを空けておく
 std::uint32_t computeBulkTaskThreadCount() {
     const std::uint32_t hardwareThreads = std::thread::hardware_concurrency();
-    const std::uint32_t reservedThreads = 1 + kLongTaskThreadCount;
+    const std::uint32_t reservedThreads =
+        1 + terrainPrepareThreadCount() + kIblHdrDecodeThreadCount + modelImportThreadCount();
     return hardwareThreads > reservedThreads ? hardwareThreads - reservedThreads : 1;
 }
 } // namespace

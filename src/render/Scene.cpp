@@ -45,8 +45,10 @@ std::uint32_t computeBulkTaskThreadCount() {
 
 Scene::Scene(std::shared_ptr<Camera> camera, int scrWidth, int scrHeight)
     : scrWidth_(scrWidth), scrHeight_(scrHeight), camera_(camera),
-      terrainPreparePool_(terrainPrepareThreadCount()), iblHdrDecodePool_(kIblHdrDecodeThreadCount),
-      modelImportPool_(modelImportThreadCount()), bulkTaskPool_(computeBulkTaskThreadCount()),
+      terrainPreparePool_(terrainPrepareThreadCount()), 
+      iblHdrDecodePool_(kIblHdrDecodeThreadCount),
+      modelImportPool_(modelImportThreadCount()), 
+      bulkTaskPool_(computeBulkTaskThreadCount()),
       terrainPrepareSender_(gl::StartPrepareTerrain(terrainPreparePool_.get_scheduler())),
       bakeIblPrepareSender_(gl::StartBakeIblMaps(iblHdrDecodePool_.get_scheduler())),
       importModelSender_(gl::StartImportModel(modelImportPool_.get_scheduler())),

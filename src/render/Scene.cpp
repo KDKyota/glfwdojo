@@ -45,9 +45,10 @@ std::uint32_t computeBulkTaskThreadCount() {
 
 Scene::Scene(std::shared_ptr<Camera> camera, int scrWidth, int scrHeight)
     : scrWidth_(scrWidth), scrHeight_(scrHeight), camera_(camera),
-      longTaskPool_(kLongTaskThreadCount), bulkTaskPool_(computeBulkTaskThreadCount()),
-      terrainPrepareSender_(gl::StartPrepareTerrain(longTaskPool_.get_scheduler_on_thread(kTerrainPrepareThread))),
-      bakeIblPrepareSender_(gl::StartBakeIblMaps(longTaskPool_.get_scheduler_on_thread(kIblHdrDecodeThread))),
+      terrainPreparePool_(terrainPrepareThreadCount()), iblHdrDecodePool_(kIblHdrDecodeThreadCount),
+      modelImportPool_(modelImportThreadCount()), bulkTaskPool_(computeBulkTaskThreadCount()),
+      terrainPrepareSender_(gl::StartPrepareTerrain(terrainPreparePool_.get_scheduler())),
+      bakeIblPrepareSender_(gl::StartBakeIblMaps(iblHdrDecodePool_.get_scheduler())),
       // 注意: 計測用のラムダは一時オブジェクトを直接 return すること 名前付き変数を返すとムーブが必要になる
       geometry_(gl::MeasureStartupStage("Geometry", [this]() { return gl::SceneGeometry(cache_, bulkTaskPool_.get_scheduler()); })),
       models_(gl::MeasureStartupStage("Models", [this]() { return gl::SceneModels(cache_, sdfCache_); })),

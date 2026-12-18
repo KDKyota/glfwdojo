@@ -49,7 +49,7 @@ Scene::Scene(std::shared_ptr<Camera> camera, int scrWidth, int scrHeight)
       modelImportPool_(modelImportThreadCount()), bulkTaskPool_(computeBulkTaskThreadCount()),
       terrainPrepareSender_(gl::StartPrepareTerrain(terrainPreparePool_.get_scheduler())),
       bakeIblPrepareSender_(gl::StartBakeIblMaps(iblHdrDecodePool_.get_scheduler())),
-      ImportModelSender_(gl::StartImportModel(modelImportPool_.get_scheduler())),
+      importModelSender_(gl::StartImportModel(modelImportPool_.get_scheduler())),
       // 注意: 計測用のラムダは一時オブジェクトを直接 return すること 名前付き変数を返すとムーブが必要になる
       geometry_(gl::MeasureStartupStage("Geometry", [this]() { return gl::SceneGeometry(cache_, bulkTaskPool_.get_scheduler()); })),
       models_(gl::MeasureStartupStage("Models", [this]() { return gl::SceneModels(cache_, sdfCache_); })),

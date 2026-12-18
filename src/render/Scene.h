@@ -106,7 +106,7 @@ class Scene {
 
     decltype(gl::StartImportModel(
       std::declval<exec::static_thread_pool::scheduler>()
-    )) ImportModelSender_;
+    )) importModelSender_;
 
     gl::CollisionWorld colliders_; // 壁と立方体を直方体として持つ
     gl::SceneGeometry geometry_;

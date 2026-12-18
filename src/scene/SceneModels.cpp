@@ -8,10 +8,12 @@
 
 namespace gl {
 
-SceneModels::SceneModels(TextureCache &cache, MeshDistanceFieldCache &sdfCache) {
-    for (const layout::ModelSpawn &spawn : layout::modelSpawns) {
+SceneModels::SceneModels(TextureCache &cache, MeshDistanceFieldCache &sdfCache, std::vector<std::unique_ptr<Assimp::Importer>>&& importer) {
+    /* for (const layout::ModelSpawn &spawn : layout::modelSpawns) { */
+    for (int i = 0; i < gl::layout::modelSpawns.size(); ++i) {
+        gl::layout::ModelSpawn spawn = gl::layout::modelSpawns[i];
         try {
-            models_.push_back(std::make_unique<Model>(spawn.path, cache, sdfCache, ImportModelFile(spawn.path)));
+            models_.push_back(std::make_unique<Model>(spawn.path, cache, sdfCache, std::move(importer[i])));
         } catch (const std::exception &e) {
             std::cout << "Skipped model: " << spawn.path << " (" << e.what() << ")" << std::endl;
             continue;

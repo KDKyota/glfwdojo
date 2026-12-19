@@ -6,6 +6,7 @@
     "glm",
     "glad",
     "assimp",
+    "stdexec",
     {
       "name": "imgui",
       "features": [

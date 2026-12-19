@@ -1,6 +1,7 @@
 #include "render/Scene.h"
 
 #include "core/SceneUnits.h"
+#include "debug/startup_timer.h"
 #include "render/GeometryData.h"
 #include "render/ibl/IblBaker.h"
 #include "scene/SceneLayout.h"
@@ -9,19 +10,61 @@
 
 #include <algorithm>
 #include <cstddef>
+#include <cstdint>
+#include <thread>
 #include <glm/gtc/matrix_transform.hpp>
 #include <glm/gtc/type_ptr.hpp>
+#include <stdexec/execution.hpp>
+#include <exec/static_thread_pool.hpp>
 
 namespace {
 // 全パスが view / projection を読む binding
 constexpr GLuint kMatricesUboBinding = 0;
 // 反射の解像度を画面の何分の1にするか 上げるとシーンをもう一度描く画素数がそのぶん減る
 constexpr int kReflectionResolutionDivisor = 2;
+
+// IBL の HDR は 1 枚だけなのでデコード用のプールも 1 スレッドで足りる
+constexpr std::uint32_t kIblHdrDecodeThreadCount = 1;
+
+/// 長い仕事用のプールのスレッド数 bulk の要素がそれぞれ別のスレッドに乗るよう要素数ぶん用意する
+std::uint32_t threadCountForTasks(std::size_t taskCount) {
+    return taskCount > 0 ? static_cast<std::uint32_t>(taskCount) : 1;
+}
+
+std::uint32_t terrainPrepareThreadCount() { return threadCountForTasks(gl::layout::heightMapSpawns.size()); }
+std::uint32_t modelImportThreadCount() { return threadCountForTasks(gl::layout::modelSpawns.size()); }
+
+/// bulkTaskPool_ のスレッド数 メインスレッドと長い仕事のぶんのコアを空けておく
+std::uint32_t computeBulkTaskThreadCount() {
+    const std::uint32_t hardwareThreads = std::thread::hardware_concurrency();
+    const std::uint32_t reservedThreads =
+        1 + terrainPrepareThreadCount() + kIblHdrDecodeThreadCount + modelImportThreadCount();
+    return hardwareThreads > reservedThreads ? hardwareThreads - reservedThreads : 1;
+}
 } // namespace
 
 Scene::Scene(std::shared_ptr<Camera> camera, int scrWidth, int scrHeight)
-    : scrWidth_(scrWidth), scrHeight_(scrHeight), camera_(camera), geometry_(cache_), models_(cache_, sdfCache_),
-      terrain_(cache_), gBuffer_(scrWidth, scrHeight), hdrTarget_(scrWidth, scrHeight),
+    : scrWidth_(scrWidth), scrHeight_(scrHeight), camera_(camera),
+      terrainPreparePool_(terrainPrepareThreadCount()), 
+      iblHdrDecodePool_(kIblHdrDecodeThreadCount),
+      modelImportPool_(modelImportThreadCount()), 
+      bulkTaskPool_(computeBulkTaskThreadCount()),
+      terrainPrepareSender_(gl::StartPrepareTerrain(terrainPreparePool_.get_scheduler())),
+      bakeIblPrepareSender_(gl::StartBakeIblMaps(iblHdrDecodePool_.get_scheduler())),
+      importModelSender_(gl::StartImportModel(modelImportPool_.get_scheduler())),
+      // 注意: 計測用のラムダは一時オブジェクトを直接 return すること 名前付き変数を返すとムーブが必要になる
+      geometry_(gl::MeasureStartupStage("Geometry", [this]() { return gl::SceneGeometry(cache_, bulkTaskPool_.get_scheduler()); })),
+      models_(gl::MeasureStartupStage("Models", [this]() { 
+        auto [modelImportResult] = stdexec::sync_wait(std::move(importModelSender_)).value();
+
+        return gl::SceneModels(cache_, sdfCache_, std::move(modelImportResult)); })),
+
+      terrain_(gl::MeasureStartupStage("Terrain", [this]() { 
+        auto [prepareTerrainResult] = stdexec::sync_wait(std::move(terrainPrepareSender_)).value();
+
+        return gl::SceneTerrain(cache_, std::move(prepareTerrainResult)); })),
+
+      gBuffer_(scrWidth, scrHeight), hdrTarget_(scrWidth, scrHeight),
       // 注意: 深度を Blit で受け渡すので反射ターゲットと反射用 G-Buffer は同じサイズにすること
       reflectionTarget_(scrWidth / kReflectionResolutionDivisor, scrHeight / kReflectionResolutionDivisor),
       reflectionGBuffer_(scrWidth / kReflectionResolutionDivisor, scrHeight / kReflectionResolutionDivisor),
@@ -29,9 +72,14 @@ Scene::Scene(std::shared_ptr<Camera> camera, int scrWidth, int scrHeight)
       // SDF は数m規模の低周波な遮蔽しか拾わないので半解像度で足りる
       sdfOcclusionTarget_(scrWidth / 2, scrHeight / 2, "SDF_OCCLUSION", 2),
       // skyboxVAO と screen quad が必要なので geometry_ より後に置くこと
-      iblMaps_(gl::BakeIblMaps(geometry_, scrWidth, scrHeight)),
+      iblMaps_(gl::MeasureStartupStage("IBL", [this, scrWidth, scrHeight]() { 
+        auto [prepareBakeIblResult] = stdexec::sync_wait(std::move(bakeIblPrepareSender_)).value();
+        return gl::BakeIblMaps(geometry_, scrWidth, scrHeight, prepareBakeIblResult); 
+        })),
       // models_ が先に構築されている前提（Scene.h でのメンバ宣言順を参照）
-      sdfOcclusionPass_(models_), bloomPass_(scrWidth, scrHeight) {
+      sdfOcclusionPass_(
+          gl::MeasureStartupStage("SdfOcclusionPass", [this]() { return gl::SdfOcclusionPass(models_); })),
+      bloomPass_(scrWidth, scrHeight) {
     frameArena_.Init(kFrameArenaBytes);
     // 既定の 0.5 では環境が高いミップまでぼけ 浅い角度で白い靄になる
     settings_.glassMaterial.roughness = 0.08f;

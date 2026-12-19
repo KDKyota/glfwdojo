@@ -24,33 +24,16 @@ void Texture::uploadPixels(unsigned char *pixels, int width, int height, int cha
     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
 }
 
-Texture::Texture(const char *path, bool flip, ColorSpace colorSpace)
-    : id_(0), path_(path), flip_(flip), colorSpace_(colorSpace) {
-    stbi_set_flip_vertically_on_load(flip);
+Texture::Texture(const DecodedImage &decodedImage)
+    : path_(decodedImage.Path()), flip_(decodedImage.Flip()), colorSpace_(decodedImage.GetColorSpace()), id_(0) {
     glGenTextures(1, &id_);
-
-    int width = 0, height = 0, nrChannels = 3;
-    unsigned char *data = stbi_load(path, &width, &height, &nrChannels, 0);
-    if (!data) {
-        std::cerr << "Failed to load texture: " << path << std::endl;
-    }
-    uploadPixels(data, width, height, nrChannels);
-    stbi_image_free(data);
+    uploadPixels(decodedImage.Pixels(), decodedImage.Width(), decodedImage.Height(), decodedImage.Channels());
 }
+Texture::Texture(const char *path, bool flip, ColorSpace colorSpace)
+    : Texture(DecodedImage::FromFile(path, flip, colorSpace)) {}
 
 Texture::Texture(const std::string &key, const unsigned char *data, int byteSize, bool flip, ColorSpace colorSpace)
-    : id_(0), path_(key), flip_(flip), colorSpace_(colorSpace) {
-    stbi_set_flip_vertically_on_load(flip);
-    glGenTextures(1, &id_);
-
-    int width = 0, height = 0, nrChannels = 3;
-    unsigned char *pixels = stbi_load_from_memory(data, byteSize, &width, &height, &nrChannels, 0);
-    if (!pixels) {
-        std::cerr << "Failed to decode embedded texture: " << key << std::endl;
-    }
-    uploadPixels(pixels, width, height, nrChannels);
-    stbi_image_free(pixels);
-}
+    : Texture(DecodedImage::FromEmbedded(key, data, byteSize, flip, colorSpace)) {}
 
 Texture::~Texture() {
     if (id_ != 0) {

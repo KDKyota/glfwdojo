@@ -7,13 +7,16 @@
 #include "gl/TextureCache.h"
 #include "asset/Mesh.h"
 #include "SceneLayout.h"
+#include "scene/PreparedTerrain.h"
+#include <optional>
+
 
 namespace gl
 {
 
   struct TerrainData
   {
-    TerrainData(const layout::HeightMapSpawn &spawn, gl::PbrMaterial material);
+    TerrainData(PreparedTerrain &&preparedTerrain, gl::PbrMaterial material);
     HeightField heightField;
     Mesh mesh;
   };
@@ -21,8 +24,8 @@ namespace gl
   class SceneTerrain
   {
   public:
-    explicit SceneTerrain(TextureCache &cache);
-    static Mesh buildMesh(HeightField &field, PbrMaterial material, const layout::HeightMapSpawn &spawn);
+    explicit SceneTerrain(TextureCache &cache, std::vector<std::optional<PreparedTerrain>> &&preparedTerrain);
+    // static Mesh buildMesh(HeightField &field, PbrMaterial material, const layout::HeightMapSpawn &spawn);
     void Draw(Shader &shader) const;
     std::vector<const HeightField *> getHeightFields() const;
 

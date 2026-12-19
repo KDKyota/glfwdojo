@@ -5,6 +5,7 @@
 #include "gl/GlHandle.h"
 #include "gl/NoiseTexture.h"
 #include "gl/TextureCache.h"
+#include "render/ibl/IblBaker.h"
 #include "render/GeometryData.h"
 #include "render/RenderSettings.h"
 #include "render/RenderView.h"
@@ -32,6 +33,8 @@
 #include <glm/glm.hpp>
 #include <memory>
 #include <vector>
+#include <utility>
+#include <exec/static_thread_pool.hpp>
 
 /**
  * @brief シーンのジオメトリ・ライト・レンダーパイプライン全体を所有し 1フレームの描画を統括する
@@ -85,6 +88,25 @@ class Scene {
     TextureCache cache_;
     gl::MeshDistanceFieldCache sdfCache_;
     gl::RenderSettings settings_;
+
+    // 先に開始して後で受け取る長い仕事は 別の仕事と同じスレッドに並ばないよう仕事ごとに専用のプールを持たせること
+    exec::static_thread_pool terrainPreparePool_;
+    exec::static_thread_pool iblHdrDecodePool_;
+    exec::static_thread_pool modelImportPool_;
+    // その場で bulk して待つ短い仕事用
+    exec::static_thread_pool bulkTaskPool_;
+
+    decltype(gl::StartPrepareTerrain( // 関数の型だけをコンパイル時に取得する
+      std::declval<exec::static_thread_pool::scheduler>() // オブジェクトを生成せずに型schedulerの値を使う
+    )) terrainPrepareSender_;
+
+    decltype(gl::StartBakeIblMaps(
+      std::declval<exec::static_thread_pool::scheduler>()
+    )) bakeIblPrepareSender_;
+
+    decltype(gl::StartImportModel(
+      std::declval<exec::static_thread_pool::scheduler>()
+    )) importModelSender_;
 
     gl::CollisionWorld colliders_; // 壁と立方体を直方体として持つ
     gl::SceneGeometry geometry_;

@@ -83,8 +83,10 @@ class Model {
      * @param path モデルファイルのパス
      * @param[in,out] cache テクスチャの共有キャッシュ 読み込んだテクスチャが登録される
      * @param[in,out] sdfCache 距離場の共有キャッシュ 焼いた距離場が登録される
+     * @param importer ImportModelFile で path を解析済みの Importer コンストラクタの間だけ保持する
      */
-    Model(const std::string &path, TextureCache &cache, gl::MeshDistanceFieldCache &sdfCache);
+    Model(const std::string &path, TextureCache &cache, gl::MeshDistanceFieldCache &sdfCache,
+          std::unique_ptr<Assimp::Importer> importer);
 
     /**
      * @brief ノード階層を辿って全メッシュを描画する
@@ -158,8 +160,8 @@ class Model {
     float blendElapsedTime_ = 0.0f; // ticksではなく秒
     float blendWeight_ = 0.0f;      // 0.0～1.0 クロスフェードの重み
 
-    /// Assimp でシーンを読み込む
-    void loadModel(const std::string &path);
+    /// 解析済みのシーンから メッシュ・ボーン・アニメーションを組み立てる
+    void loadModel(const std::string &path, const Assimp::Importer &importer);
     /// aiNode を ModelNode へ変換する
     ModelNode processNode(const aiNode *node, const aiScene *scene);
     /// aiMesh から Mesh を組み立てる
@@ -208,3 +210,7 @@ class Model {
      */
     void updateBoneMatrices(const ModelNode &node, const glm::mat4 &parentTransform, float time);
 };
+
+/// @brief モデルファイルを読み込み Assimp::importerを返す
+/// @note Assimp::importer はコピー・ムーブが禁止されているのでスマートポインターで管理
+std::unique_ptr<Assimp::Importer> ImportModelFile(const std::string &path);

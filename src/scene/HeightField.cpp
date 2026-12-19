@@ -12,6 +12,7 @@ namespace gl
     bool HeightField::LoadFromFile(const std::string &filepath)
     {
         int height = 0, width = 0, nChannels = 0;
+        stbi_set_flip_vertically_on_load_thread(false); // このスレッドでのみ上下反転せず読む
         stbi_us *pixels = stbi_load_16(filepath.c_str(), &width, &height, &nChannels, 1);
         if (pixels == nullptr)
         {

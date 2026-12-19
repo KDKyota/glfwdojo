@@ -47,7 +47,8 @@ class GpuProfiler {
      * @param pass 結果を記録するパス
      * @param body 計測対象の処理 この中で Measure を呼んではいけない
      */
-    template <typename F> void Measure(GpuPass pass, F &&body) {
+    template <typename F> 
+    void Measure(GpuPass pass, F &&body) {
         begin(pass);
         body();
         end();

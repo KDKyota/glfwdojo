@@ -7,6 +7,10 @@
 #include <glm/glm.hpp>
 #include <memory>
 #include <vector>
+#include <stdexec/execution.hpp>
+#include <exec/static_thread_pool.hpp>
+#include <exec/ensure_started.hpp>
+#include "scene/SceneLayout.h"
 
 namespace gl {
 
@@ -33,7 +37,7 @@ class SceneModels {
      * @param[in,out] cache テクスチャの共有キャッシュ 読み込んだテクスチャが登録される
      * @param[in,out] sdfCache 距離場の共有キャッシュ 焼いた距離場が登録される
      */
-    explicit SceneModels(TextureCache &cache, MeshDistanceFieldCache &sdfCache);
+    explicit SceneModels(TextureCache &cache, MeshDistanceFieldCache &sdfCache, std::vector<std::unique_ptr<Assimp::Importer>>&& importer);
 
     /// アニメーションを進める 
     void UpdateAnimation(float deltaTime);
@@ -51,6 +55,8 @@ class SceneModels {
 
     /// SDF 遮蔽物として使う 静的メッシュの情報を 全モデルから集める
     std::vector<StaticSdfInstance> CollectStaticSdfInstances() const;
+
+    
 
   private:
     std::vector<std::unique_ptr<Model>> models_; // テクスチャやボーン・アニメーションなどの描画情報を持つ
@@ -71,5 +77,22 @@ class SceneModels {
     }
 
 };
+
+/// @brief モデルファイルの読み込みを始める関数 Sceneコンストラクタの最初でワーカースレッドで開始し、最後に受け取る想定 
+inline auto StartImportModel(exec::static_thread_pool::scheduler scheduler) 
+{
+    // 準備作業を並列化（現時点では地形が一つしかないのであまり意味はない）
+    auto ImportModelTask = stdexec::schedule(scheduler)
+        | stdexec::then([] {
+            std::vector<std::unique_ptr<Assimp::Importer>> prepareImportModel(gl::layout::modelSpawns.size());
+            return prepareImportModel;
+        })
+        | stdexec::bulk(stdexec::par, gl::layout::modelSpawns.size(), [](std::size_t i, std::vector<std::unique_ptr<Assimp::Importer>> &prepared){
+            prepared[i] = ImportModelFile(gl::layout::modelSpawns[i].path);
+        }
+        )
+        | exec::ensure_started();
+    return ImportModelTask;
+}
 
 } // namespace gl

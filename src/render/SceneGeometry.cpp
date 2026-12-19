@@ -5,12 +5,25 @@
 #include "scene/SceneLayout.h"
 
 #include <cstddef>
+#include <variant>
+#include <optional>
+
+namespace {
+/// @brief initTextureで並列処理する際に必要なリソース情報をまとめた構造体
+struct TextureElement
+{
+    const char* path;
+    bool flip;
+    ColorSpace colorSpace;
+    std::shared_ptr<Texture>* taregetMenber;
+};
+} // namespace
 
 namespace gl {
 
-SceneGeometry::SceneGeometry(TextureCache &cache) {
+SceneGeometry::SceneGeometry(TextureCache &cache, exec::static_thread_pool::scheduler scheduler) {
     initMesh();
-    initTextures(cache);
+    initTextures(cache, scheduler);
 }
 
 void SceneGeometry::initMesh() {
@@ -133,15 +146,45 @@ void SceneGeometry::initMesh() {
     glBindVertexArray(0);
 }
 
-void SceneGeometry::initTextures(TextureCache &cache) {
-    cubeTexture_ = cache.get("resources/textures/bricks2.jpg", true, ColorSpace::SRGB);
+
+
+void SceneGeometry::initTextures(TextureCache &cache, exec::static_thread_pool::scheduler scheduler) {
+    std::vector<TextureElement> textureList = 
+    {
+        {"resources/textures/bricks2.jpg", true, ColorSpace::SRGB, &cubeTexture_},
+        {"resources/textures/bricks2_normal.jpg", true, ColorSpace::Linear, &cubeNormalMap_},
+        {"resources/textures/bricks2_disp.jpg", true, ColorSpace::Linear, &cubeHeightMap_},
+        {"resources/textures/wood.png", true, ColorSpace::SRGB, &floorTexture_},
+        {"resources/textures/window.png", true, ColorSpace::SRGB, &transparentTexture_},
+        {"resources/textures/brickwall.jpg", true, ColorSpace::SRGB, &brickwallTexture_},
+        {"resources/textures/brickwall_normal.jpg", true, ColorSpace::Linear, &brickwallNormalTexture_}
+
+    };
+
+    // 並列処理で順番にデコードする
+    auto [decodedResult] = stdexec::sync_wait(stdexec::schedule(scheduler)
+        | stdexec::then([&] {
+            std::vector<std::optional<DecodedImage>> decoded(textureList.size());
+            return decoded;
+        })
+        | stdexec::bulk(stdexec::par, textureList.size(), [&](std::size_t i, std::vector<std::optional<DecodedImage>>& decoded){
+            decoded[i] = DecodedImage::FromFile(textureList[i].path, textureList[i].flip, textureList[i].colorSpace);
+        })
+    ).value();
+
+    for (int i = 0; i < textureList.size(); ++i) 
+    {
+        *textureList[i].taregetMenber = cache.getDecodedImage(decodedResult[i].value());
+    } 
+
+    /* cubeTexture_ = cache.get("resources/textures/bricks2.jpg", true, ColorSpace::SRGB);
     cubeNormalMap_ = cache.get("resources/textures/bricks2_normal.jpg", true, ColorSpace::Linear);
     cubeHeightMap_ = cache.get("resources/textures/bricks2_disp.jpg", true, ColorSpace::Linear);
 
     floorTexture_ = cache.get("resources/textures/wood.png", true, ColorSpace::SRGB);
     transparentTexture_ = cache.get("resources/textures/window.png", true, ColorSpace::SRGB);
     brickwallTexture_ = cache.get("resources/textures/brickwall.jpg", true, ColorSpace::SRGB);
-    brickwallNormalTexture_ = cache.get("resources/textures/brickwall_normal.jpg", true, ColorSpace::Linear);
+    brickwallNormalTexture_ = cache.get("resources/textures/brickwall_normal.jpg", true, ColorSpace::Linear); */
 }
 
 void SceneGeometry::DrawCubes(Shader &shader) const {

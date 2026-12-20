@@ -83,6 +83,9 @@ target_compile_features(glfwdojo PRIVATE cxx_std_20)
 
 target_compile_options(glfwdojo PRIVATE $<$<CXX_COMPILER_ID:MSVC>:/utf-8>)
 
+# OpenGL の宣言は glad に任せ glad と GLFW の include 順に依存しないようにする
+target_compile_definitions(glfwdojo PRIVATE GLFW_INCLUDE_NONE)
+
 # src/ を include ルートにしてサブディレクトリを "debug/GpuProfiler.h" のように書けるようにする
 target_include_directories(glfwdojo PRIVATE third_party src)
 

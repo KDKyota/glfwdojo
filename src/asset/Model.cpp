@@ -591,10 +591,11 @@ glm::mat4 Model::nodePoseToMatrix(const NodePose& pose) const
 /// ルートノードには親がないので 掛けても影響がない glm::mat4(1.0f) を第二引数として渡す
 void Model::updateBoneMatrices(const ModelNode& node, const glm::mat4& parentTransform, float time)
 {
-
     const auto found = bones_.find(node.name);
+    // アニメーションから指定ノードのポーズを取り出す
     NodePose& currentPose = currentPose_[node.name] = nodePose(node, time);
 
+    // 前のポーズとブレンドする
     if (blendWeight_ < 1.0f)
     {
         if (blendSourcePose_.find(node.name) != blendSourcePose_.end())
@@ -607,8 +608,10 @@ void Model::updateBoneMatrices(const ModelNode& node, const glm::mat4& parentTra
             currentPose_[node.name] = blendedPose;
         }
     }
+    // 親ノードの行列をかけてグローバルでの変換行列を作る
     const glm::mat4 globalTransform = parentTransform * nodePoseToMatrix(currentPose);
 
+    // スキンの行列を作る
     if (found != bones_.end())
     {
         const BoneInfo& info = found->second;

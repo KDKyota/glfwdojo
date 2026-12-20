@@ -6,7 +6,8 @@
 #include <imgui_impl_glfw.h>
 #include <imgui_impl_opengl3.h>
 
-Gui::Gui(GLFWwindow *window) {
+Gui::Gui(GLFWwindow* window)
+{
     IMGUI_CHECKVERSION();
     ImGui::CreateContext();
     ImGui::StyleColorsDark();
@@ -16,19 +17,22 @@ Gui::Gui(GLFWwindow *window) {
     ImGui_ImplOpenGL3_Init(gl::platform::kGlslVersionLine);
 }
 
-Gui::~Gui() {
+Gui::~Gui()
+{
     ImGui_ImplOpenGL3_Shutdown();
     ImGui_ImplGlfw_Shutdown();
     ImGui::DestroyContext();
 }
 
-void Gui::NewFrame() {
+void Gui::NewFrame()
+{
     ImGui_ImplOpenGL3_NewFrame();
     ImGui_ImplGlfw_NewFrame();
     ImGui::NewFrame();
 }
 
-void Gui::Render() {
+void Gui::Render()
+{
     ImGui::Render();
     ImGui_ImplOpenGL3_RenderDrawData(ImGui::GetDrawData());
 }

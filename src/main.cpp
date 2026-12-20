@@ -1,12 +1,12 @@
 #include "app/Callbacks.h"
-#include "scene/Camera.h"
 #include "app/Gui.h"
 #include "app/InputState.h"
 #include "app/Mouse.h"
-#include "render/Scene.h"
-#include "gl/Shader.h"
 #include "app/Window.h"
 #include "debug/startup_timer.h"
+#include "gl/Shader.h"
+#include "render/Scene.h"
+#include "scene/Camera.h"
 
 #include <imgui.h>
 
@@ -17,32 +17,36 @@ std::shared_ptr<Camera> camera = std::make_shared<Camera>();
 std::shared_ptr<MouseState> mouse = std::make_shared<MouseState>();
 std::shared_ptr<InputState> input = std::make_shared<InputState>();
 float heightScale = 0.1f; // Parallax Mapping の強さ（矢印キー↑↓で調整）
-int main(void) {
+int main(void)
+{
     // インスタンスを作成
-    auto window = gl::MeasureStartupStage("window",[](){ // Window の生成時間を計測
-        return std::make_unique<Window>(SCR_WIDTH, SCR_HEIGHT, "learnopengl");
-    }, false);
-    
-    auto scene = gl::MeasureStartupStage("Scene", [&window]() {
-        return std::make_unique<Scene>(camera, window->GetWidth(), window->GetHeight());
-    });
-    // ImGui は既存のコールバックを保存して連鎖させるので 必ず登録がすべて済んだ後に生成する
-    auto gui = gl::MeasureStartupStage("GUI", [&window]() {
-        return std::make_unique<Gui>(window->Get());
-    });
+    auto window = gl::MeasureStartupStage(
+        "window",
+        []() { // Window の生成時間を計測
+            return std::make_unique<Window>(SCR_WIDTH, SCR_HEIGHT, "learnopengl");
+        },
+        false);
 
-    struct {
+    auto scene = gl::MeasureStartupStage(
+        "Scene", [&window]() { return std::make_unique<Scene>(camera, window->GetWidth(), window->GetHeight()); });
+    // ImGui は既存のコールバックを保存して連鎖させるので 必ず登録がすべて済んだ後に生成する
+    auto gui = gl::MeasureStartupStage("GUI", [&window]() { return std::make_unique<Gui>(window->Get()); });
+
+    struct
+    {
         float delta = 0.0f, last = 0.0f;
     } frametime; // ループごとの経過時間を確認する構造体
 
     // UI は Scene の描画結果に重ねるため gui->Render() は最後に呼ぶ
-    while (!window->ShouldClose()) {
+    while (!window->ShouldClose())
+    {
         float currentFrame = static_cast<float>(glfwGetTime());
         // ポーズ中は経過時間を止める last の更新は止めないこと（復帰の1フレームに全時間が乗る）
         frametime.delta = input->IsPaused() ? 0.0f : currentFrame - frametime.last;
         frametime.last = currentFrame;
 
-        if (input->ConsumeModeChanged()) {
+        if (input->ConsumeModeChanged())
+        {
             window->SetCursorCaptured(input->IsGameplay());
             mouse->Reset();
         }
@@ -50,7 +54,7 @@ int main(void) {
         processInput(window->Get(), frametime.delta, scene->PlayerCharacter(), scene->Colliders());
 
         // SetFollowTarget は processInput の後に呼ぶ 前だとカメラが1フレーム遅れて追従した
-        if (const glm::vec3 *target = scene->FollowTargetPosition())
+        if (const glm::vec3* target = scene->FollowTargetPosition())
             camera->SetFollowTarget(*target);
 
         camera->Update(frametime.delta);
@@ -60,24 +64,21 @@ int main(void) {
 
         // FPS だけは常時表示する NoInputs なのでカーソルを掴んだままでも掴まれない
         {
-            const ImGuiViewport *viewport = ImGui::GetMainViewport();
+            const ImGuiViewport* viewport = ImGui::GetMainViewport();
             ImGui::SetNextWindowPos(
-                ImVec2(viewport->WorkPos.x + viewport->WorkSize.x - 10.0f,
-                       viewport->WorkPos.y + 10.0f),
+                ImVec2(viewport->WorkPos.x + viewport->WorkSize.x - 10.0f, viewport->WorkPos.y + 10.0f),
                 ImGuiCond_Always, ImVec2(1.0f, 0.0f));
             ImGui::SetNextWindowBgAlpha(0.35f);
             ImGui::Begin("FPS", nullptr,
-                         ImGuiWindowFlags_NoDecoration | ImGuiWindowFlags_NoMove |
-                             ImGuiWindowFlags_NoInputs |
-                             ImGuiWindowFlags_NoSavedSettings |
-                             ImGuiWindowFlags_AlwaysAutoResize);
-            ImGui::Text("%.1f FPS (%.2f ms)", ImGui::GetIO().Framerate,
-                        1000.0f / ImGui::GetIO().Framerate);
+                         ImGuiWindowFlags_NoDecoration | ImGuiWindowFlags_NoMove | ImGuiWindowFlags_NoInputs |
+                             ImGuiWindowFlags_NoSavedSettings | ImGuiWindowFlags_AlwaysAutoResize);
+            ImGui::Text("%.1f FPS (%.2f ms)", ImGui::GetIO().Framerate, 1000.0f / ImGui::GetIO().Framerate);
             ImGui::Separator();
 
             // 表示している値は数フレーム前のもの GPU の完了を待たないため
-            const gl::GpuProfiler &profiler = scene->Profiler();
-            for (std::size_t i = 0; i < gl::GpuProfiler::kPassCount; ++i) {
+            const gl::GpuProfiler& profiler = scene->Profiler();
+            for (std::size_t i = 0; i < gl::GpuProfiler::kPassCount; ++i)
+            {
                 const gl::GpuPass pass = static_cast<gl::GpuPass>(i);
                 ImGui::Text("%-9s %6.3f ms", gl::GpuProfiler::Name(pass), profiler.Milliseconds(pass));
             }
@@ -87,7 +88,8 @@ int main(void) {
         }
 
         // 操作を伴う UI はポーズ中だけ NewFrame / Render は毎フレーム呼び続ける
-        if (input->IsPaused()) {
+        if (input->IsPaused())
+        {
             ImGui::Begin("Paused");
             {
                 ImGui::Text("Esc: resume");
@@ -107,7 +109,8 @@ int main(void) {
                             viewFront.x, viewFront.y, viewFront.z);
                 ImGui::Separator();
 
-                static const char *kDebugModes[] = {
+                // clang-format off
+                static const char* kDebugModes[] = {
                     "0: Normal lighting",
                     "1: Shadow (light 0)",
                     "2: shadowMap[0] raw",
@@ -129,13 +132,12 @@ int main(void) {
                     "18: SDF spec steps",
                     "19: SDF spec visibility (half-res)"
                 };
-                gl::RenderSettings &settings = scene->Settings();
-                ImGui::Combo("View", &settings.debugMode, kDebugModes,
-                             IM_ARRAYSIZE(kDebugModes));
+                // clang-format on
+                gl::RenderSettings& settings = scene->Settings();
+                ImGui::Combo("View", &settings.debugMode, kDebugModes, IM_ARRAYSIZE(kDebugModes));
 
                 // G-Buffer や AO を見るときはトーンマッピングを切らないと階調が潰れる
-                ImGui::Checkbox("Raw output (skip tonemap/bloom)",
-                                &settings.debugRawOutput);
+                ImGui::Checkbox("Raw output (skip tonemap/bloom)", &settings.debugRawOutput);
                 ImGui::Checkbox("Show collision shape", &settings.debugCollision);
                 ImGui::Checkbox("Checker floor", &settings.debugCheckerFloor);
                 ImGui::SameLine();
@@ -143,7 +145,8 @@ int main(void) {
                 ImGui::Separator();
 
                 ImGui::Checkbox("Planar reflection (floor)", &settings.planarReflection);
-                if (settings.planarReflection) {
+                if (settings.planarReflection)
+                {
                     ImGui::Indent();
                     ImGui::Checkbox("Apply SDF specular occlusion", &settings.floorSdfSpecularOcclusion);
                     // GL のテクスチャは下が原点なので UV を上下反転する

@@ -4,20 +4,21 @@
 #include "debug/startup_timer.h"
 #include "render/GeometryData.h"
 #include "render/ibl/IblBaker.h"
+#include "scene/HeightField.h"
 #include "scene/SceneLayout.h"
 #include "scene/SceneTerrain.h"
-#include "scene/HeightField.h"
 
 #include <algorithm>
 #include <cstddef>
 #include <cstdint>
-#include <thread>
+#include <exec/static_thread_pool.hpp>
 #include <glm/gtc/matrix_transform.hpp>
 #include <glm/gtc/type_ptr.hpp>
 #include <stdexec/execution.hpp>
-#include <exec/static_thread_pool.hpp>
+#include <thread>
 
-namespace {
+namespace
+{
 // 全パスが view / projection を読む binding
 constexpr GLuint kMatricesUboBinding = 0;
 // 反射の解像度を画面の何分の1にするか 上げるとシーンをもう一度描く画素数がそのぶん減る
@@ -27,15 +28,23 @@ constexpr int kReflectionResolutionDivisor = 2;
 constexpr std::uint32_t kIblHdrDecodeThreadCount = 1;
 
 /// 長い仕事用のプールのスレッド数 bulk の要素がそれぞれ別のスレッドに乗るよう要素数ぶん用意する
-std::uint32_t threadCountForTasks(std::size_t taskCount) {
+std::uint32_t threadCountForTasks(std::size_t taskCount)
+{
     return taskCount > 0 ? static_cast<std::uint32_t>(taskCount) : 1;
 }
 
-std::uint32_t terrainPrepareThreadCount() { return threadCountForTasks(gl::layout::heightMapSpawns.size()); }
-std::uint32_t modelImportThreadCount() { return threadCountForTasks(gl::layout::modelSpawns.size()); }
+std::uint32_t terrainPrepareThreadCount()
+{
+    return threadCountForTasks(gl::layout::heightMapSpawns.size());
+}
+std::uint32_t modelImportThreadCount()
+{
+    return threadCountForTasks(gl::layout::modelSpawns.size());
+}
 
 /// bulkTaskPool_ のスレッド数 メインスレッドと長い仕事のぶんのコアを空けておく
-std::uint32_t computeBulkTaskThreadCount() {
+std::uint32_t computeBulkTaskThreadCount()
+{
     const std::uint32_t hardwareThreads = std::thread::hardware_concurrency();
     const std::uint32_t reservedThreads =
         1 + terrainPrepareThreadCount() + kIblHdrDecodeThreadCount + modelImportThreadCount();
@@ -44,6 +53,7 @@ std::uint32_t computeBulkTaskThreadCount() {
 } // namespace
 
 Scene::Scene(std::shared_ptr<Camera> camera, int scrWidth, int scrHeight)
+    // clang-format off
     : scrWidth_(scrWidth), scrHeight_(scrHeight), camera_(camera),
       terrainPreparePool_(terrainPrepareThreadCount()), 
       iblHdrDecodePool_(kIblHdrDecodeThreadCount),
@@ -79,7 +89,9 @@ Scene::Scene(std::shared_ptr<Camera> camera, int scrWidth, int scrHeight)
       // models_ が先に構築されている前提（Scene.h でのメンバ宣言順を参照）
       sdfOcclusionPass_(
           gl::MeasureStartupStage("SdfOcclusionPass", [this]() { return gl::SdfOcclusionPass(models_); })),
-      bloomPass_(scrWidth, scrHeight) {
+      bloomPass_(scrWidth, scrHeight)
+{
+    // clang-format on
     frameArena_.Init(kFrameArenaBytes);
     // 既定の 0.5 では環境が高いミップまでぼけ 浅い角度で白い靄になる
     settings_.glassMaterial.roughness = 0.08f;
@@ -89,7 +101,8 @@ Scene::Scene(std::shared_ptr<Camera> camera, int scrWidth, int scrHeight)
     profiler_.Init();
 }
 
-void Scene::initColliders() {
+void Scene::initColliders()
+{
     constexpr float half = gl::units::floorHalfExtent;
     // 平面のままだと厚みが 0 で押し出す向きが決まらないので外側へ伸ばす
     constexpr float wallThickness = 5.0f;
@@ -97,22 +110,24 @@ void Scene::initColliders() {
     colliders_.Add({{-half, gl::units::floorY, -half - wallThickness}, {half, gl::units::wallTopY, -half}});
     colliders_.Add({{-half, gl::units::floorY, half}, {half, gl::units::wallTopY, half + wallThickness}});
 
-    std::vector<const gl::HeightField *> heightFields =
+    std::vector<const gl::HeightField*> heightFields =
         terrain_.getHeightFields(); // terrains_ メンバを代入するための vector
 
-    for (const auto heightField : heightFields) {
+    for (const auto heightField : heightFields)
+    {
         colliders_.Add(heightField);
     }
 
     // cubeVertices は ±0.5 なので中心から半分ずつ広げる
     constexpr float cubeHalf = 0.5f;
-    for (const glm::vec3 &center : gl::layout::cubePositions)
+    for (const glm::vec3& center : gl::layout::cubePositions)
         colliders_.Add({center - glm::vec3(cubeHalf), center + glm::vec3(cubeHalf)});
 
     colliders_.Add({{-half, gl::units::floorY - 0.1f, -half}, {half, gl::units::floorY, half}}); // 床
 }
 
-void Scene::initMatricesUBO() {
+void Scene::initMatricesUBO()
+{
     matricesUBO_.create();
     glBindBuffer(GL_UNIFORM_BUFFER, matricesUBO_);
     glBufferData(GL_UNIFORM_BUFFER, 2 * sizeof(glm::mat4), nullptr, GL_STATIC_DRAW);
@@ -120,7 +135,8 @@ void Scene::initMatricesUBO() {
     glBindBuffer(GL_UNIFORM_BUFFER, 0);
 }
 
-void Scene::Render(float deltaTime, float heightScale) {
+void Scene::Render(float deltaTime, float heightScale)
+{
     models_.SyncPlayerMatrix();
     models_.UpdateAnimation(deltaTime);
 
@@ -146,7 +162,8 @@ void Scene::Render(float deltaTime, float heightScale) {
         geometryPass_.Execute(gBuffer_, geometry_, models_, mainView, settings_, heightScale, windowCount, terrain_);
     });
     // [3.5] 床で折り返した鏡像カメラからシーンを描く
-    if (settings_.planarReflection) {
+    if (settings_.planarReflection)
+    {
         profiler_.Measure(gl::GpuPass::Reflection, [&] {
             reflectionPass_.Execute(reflectionTarget_, reflectionGBuffer_, geometryPass_, deferredLightingPass_,
                                     forwardPass_, geometry_, models_, shadowTargets_, ssaoTarget_, sdfOcclusionTarget_,
@@ -187,21 +204,23 @@ void Scene::Render(float deltaTime, float heightScale) {
 }
 
 // 現在のガラスは乗算／加算ブレンドなので この並べ替えは正しさには影響しない
-void Scene::updateTransparentInstances() {
-    const auto &windowPositions = gl::layout::windowPositions;
+void Scene::updateTransparentInstances()
+{
+    const auto& windowPositions = gl::layout::windowPositions;
     auto sorted = frameArena_.Allocate<gl::TransparentDraw>(windowPositions.size());
     for (unsigned int i = 0; i < windowPositions.size(); ++i)
         sorted.data[i] = {glm::length(camera_->GetViewPosition() - windowPositions[i]), i};
     std::sort(sorted.begin(), sorted.end(),
-              [](const gl::TransparentDraw &a, const gl::TransparentDraw &b) { return a.distance > b.distance; });
+              [](const gl::TransparentDraw& a, const gl::TransparentDraw& b) { return a.distance > b.distance; });
     transparentPositions_.clear();
-    for (const auto &draw : sorted)
+    for (const auto& draw : sorted)
         transparentPositions_.push_back(windowPositions[draw.index]);
 
     geometry_.UploadWindowInstances(transparentPositions_);
 }
 
-void Scene::updateMatricesUBO() {
+void Scene::updateMatricesUBO()
+{
     glm::mat4 view = camera_->GetViewMatrix();
     glm::mat4 projection =
         glm::perspective(glm::radians(camera_->GetZoomValue()), (float)scrWidth_ / (float)scrHeight_, 0.1f, 100.0f);

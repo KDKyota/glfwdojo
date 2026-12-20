@@ -14,15 +14,17 @@
 #include "scene/SceneModels.h"
 #include "scene/SceneTerrain.h"
 
-namespace gl {
+namespace gl
+{
 
 /**
  * @brief 床で折り返した鏡像カメラからシーンを描いて ReflectionTarget へ書く
  *
  * 本描画とマテリアルを揃えるため専用シェーダーは持たず 既存の2パスを半解像度で走らせる
  */
-class ReflectionPass {
-  public:
+class ReflectionPass
+{
+public:
     ReflectionPass();
 
     /**
@@ -34,14 +36,14 @@ class ReflectionPass {
      * @param reflectionGBuffer 鏡像カメラから見た情報を入れる反射専用のGBuffer
      * @param mainGBuffer マスクのもととなる本描画のG-Buffer
      */
-    void Execute(const ReflectionTarget &target, const GBuffer &reflectionGBuffer, GeometryPass &geometryPass,
-                 DeferredLightingPass &lightingPass, ForwardPass &forwardPass, const SceneGeometry &geometry,
-                 const SceneModels &models,
-                 const ShadowCubeTargets &shadows, const OcclusionTarget &ssao, const OcclusionTarget &sdfOcclusion,
-                 const IblMaps &ibl, const Camera &camera, const RenderSettings &settings, GLuint matricesUbo,
-                 float heightScale, std::size_t windowCount, const SceneTerrain &terrain, const GBuffer &mainGBuffer);
+    void Execute(const ReflectionTarget& target, const GBuffer& reflectionGBuffer, GeometryPass& geometryPass,
+                 DeferredLightingPass& lightingPass, ForwardPass& forwardPass, const SceneGeometry& geometry,
+                 const SceneModels& models, const ShadowCubeTargets& shadows, const OcclusionTarget& ssao,
+                 const OcclusionTarget& sdfOcclusion, const IblMaps& ibl, const Camera& camera,
+                 const RenderSettings& settings, GLuint matricesUbo, float heightScale, std::size_t windowCount,
+                 const SceneTerrain& terrain, const GBuffer& mainGBuffer);
 
-  private:
+private:
     Shader skyboxShader_;
     Shader floorMaskShader_;
     Shader downSampleShader_;

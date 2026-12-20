@@ -3,14 +3,15 @@
 struct GLFWwindow;
 
 // ImGui は GLFW・OpenGL・フレーム管理にまたがるので ここに閉じ込めて切り離せるようにする
-class Gui {
-  public:
+class Gui
+{
+public:
     // 既存のコールバックを保存して連鎖させるので 登録がすべて済んだ「後」に呼ぶこと
-    explicit Gui(GLFWwindow *window);
+    explicit Gui(GLFWwindow* window);
     ~Gui();
 
-    Gui(const Gui &) = delete;
-    Gui &operator=(const Gui &) = delete;
+    Gui(const Gui&) = delete;
+    Gui& operator=(const Gui&) = delete;
 
     // ImGui:: の呼び出しより前に1回
     void NewFrame();

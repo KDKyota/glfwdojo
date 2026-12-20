@@ -1,15 +1,17 @@
 #pragma once
+#include "core/SceneUnits.h"
+#include <array>
 #include <glm/glm.hpp>
 #include <vector>
-#include <array>
-#include "core/SceneUnits.h"
 
-namespace gl {
+namespace gl
+{
 
 // 1頂点に影響するボーンの最大数 gl::Vertex の枠と各シェーダーの配列長に一致させる
 inline constexpr int kMaxBoneInfluence = 4;
 
-struct Vertex {
+struct Vertex
+{
     glm::vec3 position;
     glm::vec3 normal;
     glm::vec2 uv;
@@ -22,7 +24,8 @@ struct Vertex {
 /**
  * @brief 透明オブジェクトを奥から手前へ描くための カメラ距離によるソート用情報
  */
-struct TransparentDraw {
+struct TransparentDraw
+{
     float distance;
     unsigned int index;
 };
@@ -139,7 +142,7 @@ inline const std::array<unsigned int, 6> transparentIndices = {0, 1, 2, 2, 3, 0}
  *
  * @param v0,v1,v2 頂点座標 表から見て反時計回りの順に渡すと 表向きの法線になる
  */
-glm::vec3 calcNormal(const glm::vec3 &v0, const glm::vec3 &v1, const glm::vec3 &v2);
+glm::vec3 calcNormal(const glm::vec3& v0, const glm::vec3& v1, const glm::vec3& v2);
 
 /**
  * @brief 法線マッピング用の Tangent/Bitangent を求める
@@ -147,14 +150,16 @@ glm::vec3 calcNormal(const glm::vec3 &v0, const glm::vec3 &v1, const glm::vec3 &
  * @param v0,v1,v2 三角形の頂点座標
  * @param uv0,uv1,uv2 対応する UV 座標
  */
-std::array<glm::vec3, 2> calcTangentBitangent(const glm::vec3 &v0, const glm::vec3 &v1, const glm::vec3 &v2,
-                                              const glm::vec2 &uv0, const glm::vec2 uv1, const glm::vec2 uv2);
+std::array<glm::vec3, 2> calcTangentBitangent(const glm::vec3& v0, const glm::vec3& v1, const glm::vec3& v2,
+                                              const glm::vec2& uv0, const glm::vec2 uv1, const glm::vec2 uv2);
 
 // 「1面 = 4頂点」の並びを前提に 面ごとに法線を計算して4頂点へ割り当てる
-template <std::size_t N> std::array<Vertex, N> calcFaceNormals(std::array<Vertex, N> vertices) {
+template <std::size_t N> std::array<Vertex, N> calcFaceNormals(std::array<Vertex, N> vertices)
+{
     static_assert(N % 4 == 0, "calcFaceNormals expects 4 vertices per face");
 
-    for (std::size_t i = 0; i < N; i += 4) {
+    for (std::size_t i = 0; i < N; i += 4)
+    {
         glm::vec3 n = calcNormal(vertices[i].position, vertices[i + 1].position, vertices[i + 2].position);
 
         vertices[i].normal = vertices[i + 1].normal = vertices[i + 2].normal = vertices[i + 3].normal = n;
@@ -163,10 +168,12 @@ template <std::size_t N> std::array<Vertex, N> calcFaceNormals(std::array<Vertex
     return vertices;
 }
 
-template <std::size_t N> std::array<Vertex, N> calcFaceTangentBitangents(std::array<Vertex, N> vertices) {
+template <std::size_t N> std::array<Vertex, N> calcFaceTangentBitangents(std::array<Vertex, N> vertices)
+{
     static_assert(N % 4 == 0, "calcFaceTangentBitangents expects 4 vertices per face");
 
-    for (std::size_t i = 0; i < N; i += 4) {
+    for (std::size_t i = 0; i < N; i += 4)
+    {
         auto [tangent, bitangent] =
             calcTangentBitangent(vertices[i].position, vertices[i + 1].position, vertices[i + 2].position,
                                  vertices[i].uv, vertices[i + 1].uv, vertices[i + 2].uv);

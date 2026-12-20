@@ -7,11 +7,13 @@
 #include <glm/gtc/matrix_transform.hpp>
 #include <string>
 
-namespace gl {
+namespace gl
+{
 
 ForwardPass::ForwardPass()
     : lightCubeShader_("light_cube.vert", "light_cube.frag"), skyboxShader_("skybox.vert", "skybox.frag"),
-      transparentWindowShader_("window.vert", "glass.frag") {
+      transparentWindowShader_("window.vert", "glass.frag")
+{
     transparentWindowShader_.use();
     transparentWindowShader_.setInt("diffuseMap", texunit::kDiffuseMap);
     // deferredLightingShader_ と割り当てを揃える
@@ -29,9 +31,10 @@ ForwardPass::ForwardPass()
     skyboxShader_.setInt("skybox", 0);
 }
 
-void ForwardPass::Execute(const HdrTarget &hdr, const SceneGeometry &geometry, const IblMaps &ibl,
-                          const ShadowCubeTargets &shadows, const Camera &camera, const RenderSettings &settings,
-                          std::size_t windowCount, CollisionDebugDraw &debugDraw, const Character *character) {
+void ForwardPass::Execute(const HdrTarget& hdr, const SceneGeometry& geometry, const IblMaps& ibl,
+                          const ShadowCubeTargets& shadows, const Camera& camera, const RenderSettings& settings,
+                          std::size_t windowCount, CollisionDebugDraw& debugDraw, const Character* character)
+{
     glViewport(0, 0, hdr.Width(), hdr.Height());
     glBindFramebuffer(GL_FRAMEBUFFER, hdr.Fbo());
     glEnable(GL_DEPTH_TEST);
@@ -47,10 +50,12 @@ void ForwardPass::Execute(const HdrTarget &hdr, const SceneGeometry &geometry, c
     glDisable(GL_BLEND);
 }
 
-void ForwardPass::RenderLightCubes(const SceneGeometry &geometry, const glm::vec4 &clipPlane) {
+void ForwardPass::RenderLightCubes(const SceneGeometry& geometry, const glm::vec4& clipPlane)
+{
     lightCubeShader_.use();
     lightCubeShader_.setVec4("clipPlane", clipPlane);
-    for (const auto &pointLight : layout::pointLights) {
+    for (const auto& pointLight : layout::pointLights)
+    {
         lightCubeShader_.setVec3("lightColor", pointLight.diffuse);
         glm::mat4 lightModel = glm::translate(glm::mat4(1.0f), pointLight.position);
         lightModel = glm::scale(lightModel, glm::vec3(0.2f));
@@ -59,7 +64,8 @@ void ForwardPass::RenderLightCubes(const SceneGeometry &geometry, const glm::vec
     }
 }
 
-void ForwardPass::renderSkybox(const SceneGeometry &geometry, const IblMaps &ibl) {
+void ForwardPass::renderSkybox(const SceneGeometry& geometry, const IblMaps& ibl)
+{
     glDepthFunc(GL_LEQUAL);
     skyboxShader_.use();
     glActiveTexture(GL_TEXTURE0);
@@ -68,9 +74,10 @@ void ForwardPass::renderSkybox(const SceneGeometry &geometry, const IblMaps &ibl
     glDepthFunc(GL_LESS);
 }
 
-void ForwardPass::renderTransparentWindows(const SceneGeometry &geometry, const IblMaps &ibl,
-                                           const ShadowCubeTargets &shadows, const Camera &camera,
-                                           const RenderSettings &settings, std::size_t windowCount) {
+void ForwardPass::renderTransparentWindows(const SceneGeometry& geometry, const IblMaps& ibl,
+                                           const ShadowCubeTargets& shadows, const Camera& camera,
+                                           const RenderSettings& settings, std::size_t windowCount)
+{
     transparentWindowShader_.use();
     transparentWindowShader_.setVec3("viewPos", camera.GetViewPosition());
     transparentWindowShader_.setMat3("normalMatrix", glm::mat3(1.0f));

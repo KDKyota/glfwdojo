@@ -1,12 +1,14 @@
 #pragma once
 #include "render/PbrMaterial.h"
 
-namespace gl {
+namespace gl
+{
 
 /**
  * @brief UI から実行時に変更する描画設定とマテリアル 毎フレームシェーダーへ送る
  */
-struct RenderSettings {
+struct RenderSettings
+{
     // 対応表は main.cpp の kDebugModes
     int debugMode = 0;
     // Bloom・トーンマッピング・ガンマ補正を飛ばす デバッグ表示には必須

@@ -1,14 +1,17 @@
 #include "app/Mouse.h"
 
-void MouseState::Reset() {
+void MouseState::Reset()
+{
     firstMouse_ = true;
 }
 
-std::pair<float, float> MouseState::ComputeOffset(double xpos, double ypos) {
+std::pair<float, float> MouseState::ComputeOffset(double xpos, double ypos)
+{
     const float x = static_cast<float>(xpos);
     const float y = static_cast<float>(ypos);
 
-    if (firstMouse_) {
+    if (firstMouse_)
+    {
         lastX_ = x;
         lastY_ = y;
         firstMouse_ = false;

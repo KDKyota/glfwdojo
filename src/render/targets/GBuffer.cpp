@@ -3,9 +3,11 @@
 #include "gl/RenderTarget.h"
 #include "render/TextureUnits.h"
 
-namespace gl {
+namespace gl
+{
 
-GBuffer::GBuffer(int width, int height) : width_(width), height_(height) {
+GBuffer::GBuffer(int width, int height) : width_(width), height_(height)
+{
     fbo_.create();
     glBindFramebuffer(GL_FRAMEBUFFER, fbo_);
 
@@ -25,7 +27,8 @@ GBuffer::GBuffer(int width, int height) : width_(width), height_(height) {
     glBindFramebuffer(GL_FRAMEBUFFER, 0);
 }
 
-void GBuffer::BindTextures() const {
+void GBuffer::BindTextures() const
+{
     glActiveTexture(GL_TEXTURE0 + texunit::kGPosition);
     glBindTexture(GL_TEXTURE_2D, position_);
     glActiveTexture(GL_TEXTURE0 + texunit::kGNormal);
@@ -34,7 +37,8 @@ void GBuffer::BindTextures() const {
     glBindTexture(GL_TEXTURE_2D, albedoRoughness_);
 }
 
-void GBuffer::BlitDepthTo(GLuint dst) const {
+void GBuffer::BlitDepthTo(GLuint dst) const
+{
     glBindFramebuffer(GL_READ_FRAMEBUFFER, fbo_);
     glBindFramebuffer(GL_DRAW_FRAMEBUFFER, dst);
     glBlitFramebuffer(0, 0, width_, height_, 0, 0, width_, height_, GL_DEPTH_BUFFER_BIT, GL_NEAREST);

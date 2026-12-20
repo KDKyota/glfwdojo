@@ -3,10 +3,12 @@
 #include "render/ShadowConstants.h"
 #include "render/TextureUnits.h"
 
-namespace gl {
+namespace gl
+{
 
 TonemapPass::TonemapPass()
-    : shader_("fragment_quad.vert", "hdr.frag"), debugDepthShader_("fragment_quad.vert", "debug_depth.frag") {
+    : shader_("fragment_quad.vert", "hdr.frag"), debugDepthShader_("fragment_quad.vert", "debug_depth.frag")
+{
     shader_.use();
     shader_.setInt("screenTexture", texunit::kScreenTexture);
     shader_.setInt("bloomBlur", texunit::kBloomBlur);
@@ -17,8 +19,9 @@ TonemapPass::TonemapPass()
     debugDepthShader_.setFloat("farPlane", shadow::kFarPlane);
 }
 
-void TonemapPass::Execute(const HdrTarget &hdr, GLuint bloomBlur, const SceneGeometry &geometry,
-                          const RenderSettings &settings) {
+void TonemapPass::Execute(const HdrTarget& hdr, GLuint bloomBlur, const SceneGeometry& geometry,
+                          const RenderSettings& settings)
+{
     glViewport(0, 0, hdr.Width(), hdr.Height());
     glBindFramebuffer(GL_FRAMEBUFFER, 0);
     // 深度は clear していないので 有効なままだと前フレームの値で全画面クアッドが弾かれる

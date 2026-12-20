@@ -4,7 +4,8 @@
 // このプロジェクトのワールド座標は 1.0f = 1 メートル
 // glTF が既定でメートル・Y-up なので 読み込んだモデルを無変換で置けるようこちらを合わせている
 // 寸法をコード中に直接書かず 必ずここの定数から導くこと
-namespace gl::units {
+namespace gl::units
+{
 
 /* ---- 人体スケールの基準値 地形やアニメーションの寸法はここから決める ---- */
 inline constexpr float characterHeight = 1.7f;

@@ -5,13 +5,15 @@
 #include "render/targets/GBuffer.h"
 #include "render/targets/OcclusionTarget.h"
 
-namespace gl {
+namespace gl
+{
 
 /**
  * @brief G-Buffer から近距離の遮蔽率を求め ノイズを均すブラーまで掛ける
  */
-class SsaoPass {
-  public:
+class SsaoPass
+{
+public:
     SsaoPass();
 
     /**
@@ -19,10 +21,10 @@ class SsaoPass {
      *
      * @param target 遮蔽率の出力先 本体とブラー後の2枚を持つ
      */
-    void Execute(const OcclusionTarget &target, const GBuffer &gbuffer, const NoiseTexture &noise,
-                 const SceneGeometry &geometry);
+    void Execute(const OcclusionTarget& target, const GBuffer& gbuffer, const NoiseTexture& noise,
+                 const SceneGeometry& geometry);
 
-  private:
+private:
     Shader shader_;
     Shader blurShader_;
 };

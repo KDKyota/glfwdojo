@@ -10,8 +10,10 @@
 #include <string>
 #include <vector>
 
-namespace gl {
-namespace {
+namespace gl
+{
+namespace
+{
 
 // sdf_common.glsl の SDF_MAX_BOXES と一致させること
 constexpr int kSdfMaxBoxes = 8;
@@ -22,9 +24,9 @@ constexpr int kDebugModeStepCount = 16;
 
 } // namespace
 
-SdfOcclusionPass::SdfOcclusionPass(const SceneModels &models)
-    : shader_("fragment_quad.vert", "sdf_occlusion.frag"),
-      blurShader_("fragment_quad.vert", "sdf_occlusion_blur.frag") {
+SdfOcclusionPass::SdfOcclusionPass(const SceneModels& models)
+    : shader_("fragment_quad.vert", "sdf_occlusion.frag"), blurShader_("fragment_quad.vert", "sdf_occlusion_blur.frag")
+{
     uploadSceneUbo(models);
 
     shader_.use();
@@ -40,8 +42,10 @@ SdfOcclusionPass::SdfOcclusionPass(const SceneModels &models)
     blurShader_.setInt("sdfOcclusionInput", 0);
 }
 
-void SdfOcclusionPass::uploadSceneUbo(const SceneModels &models) {
-    struct SdfSceneBlock { // UBO として送信する構造体
+void SdfOcclusionPass::uploadSceneUbo(const SceneModels& models)
+{
+    struct SdfSceneBlock
+    { // UBO として送信する構造体
         glm::vec4 boxCenters[kSdfMaxBoxes];
         glm::vec4 wallCenters[2];
         glm::vec4 boxHalfSize;
@@ -58,7 +62,8 @@ void SdfOcclusionPass::uploadSceneUbo(const SceneModels &models) {
     if (layout::cubePositions.size() > kSdfMaxBoxes)
         throw std::runtime_error("Too many cubes for the SDF UBO");
     constexpr float kUnusedBoxFarAway = 1e5f; // 未使用の箱は遠方へ飛ばす（見えなくする）
-    for (auto &center : block.boxCenters) {
+    for (auto& center : block.boxCenters)
+    {
         center = glm::vec4(kUnusedBoxFarAway);
     }
     for (std::size_t i = 0; i < layout::cubePositions.size(); ++i)
@@ -77,8 +82,8 @@ void SdfOcclusionPass::uploadSceneUbo(const SceneModels &models) {
     block.floorCenter = glm::vec4(0.f, units::floorY - floorHalfThickness, 0.f, 0.f);
 
     // w はレイがシーンを確実に抜けきる距離（床の横幅）
-    block.sceneParams = glm::vec4(units::floorY, static_cast<float>(layout::cubePositions.size()), 2.0f,
-                                  units::floorHalfExtent * 2.0f);
+    block.sceneParams =
+        glm::vec4(units::floorY, static_cast<float>(layout::cubePositions.size()), 2.0f, units::floorHalfExtent * 2.0f);
 
     const std::vector<StaticSdfInstance> sdfInstances = models.CollectStaticSdfInstances();
     if (sdfInstances.size() > static_cast<std::size_t>(texunit::kSdfMaxModels))
@@ -86,8 +91,9 @@ void SdfOcclusionPass::uploadSceneUbo(const SceneModels &models) {
     // 箱と違い 個数をシェーダーへ渡してループ回数を切るので 未使用枠は読まれず初期値のままでよい
     block.modelCounts = glm::ivec4(static_cast<int>(sdfInstances.size()), 0, 0, 0);
 
-    for (std::size_t i = 0; i < sdfInstances.size(); ++i) {
-        const StaticSdfInstance &instance = sdfInstances[i];
+    for (std::size_t i = 0; i < sdfInstances.size(); ++i)
+    {
+        const StaticSdfInstance& instance = sdfInstances[i];
         block.modelWorldToLocalMatrices[i] = instance.worldToLocalMatrix;
         block.modelBoundsMin[i] = glm::vec4(instance.boundsMin, 0.0f);
         block.modelBoundsMax[i] = glm::vec4(instance.boundsMax, 0.0f);
@@ -106,8 +112,9 @@ void SdfOcclusionPass::uploadSceneUbo(const SceneModels &models) {
     glBindBuffer(GL_UNIFORM_BUFFER, 0);
 }
 
-void SdfOcclusionPass::Execute(const OcclusionTarget &target, const GBuffer &gbuffer, const NoiseTexture &noise,
-                               const SceneGeometry &geometry, const Camera &camera, const RenderSettings &settings) {
+void SdfOcclusionPass::Execute(const OcclusionTarget& target, const GBuffer& gbuffer, const NoiseTexture& noise,
+                               const SceneGeometry& geometry, const Camera& camera, const RenderSettings& settings)
+{
     glViewport(0, 0, target.Width(), target.Height());
     glBindFramebuffer(GL_FRAMEBUFFER, target.Fbo());
     glClear(GL_COLOR_BUFFER_BIT);

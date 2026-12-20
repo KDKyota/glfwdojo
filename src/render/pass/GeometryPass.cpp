@@ -5,12 +5,14 @@
 
 #include <glm/glm.hpp>
 
-namespace gl {
+namespace gl
+{
 
 GeometryPass::GeometryPass()
     : floorShader_("shader.vert", "gbuffer_floor.frag"), wallShader_("wall.vert", "gbuffer_wall.frag"),
       windowShader_("window.vert", "gbuffer_window.frag"), cubeShader_("cube.vert", "gbuffer_cube.frag"),
-      modelShader_("gbuffer_model.vert", "gbuffer_model.frag") {
+      modelShader_("gbuffer_model.vert", "gbuffer_model.frag")
+{
     cubeShader_.use();
     cubeShader_.setInt("diffuseMap", texunit::kDiffuseMap);
     cubeShader_.setInt("normalMap", texunit::kNormalMap);
@@ -27,9 +29,10 @@ GeometryPass::GeometryPass()
     windowShader_.setInt("diffuseMap", texunit::kDiffuseMap);
 }
 
-void GeometryPass::Execute(const GBuffer &gbuffer, const SceneGeometry &geometry, const SceneModels &models,
-                           const RenderView &view, const RenderSettings &settings, float heightScale,
-                           std::size_t windowCount, const SceneTerrain &terrain, const glm::vec4 &clipPlane) {
+void GeometryPass::Execute(const GBuffer& gbuffer, const SceneGeometry& geometry, const SceneModels& models,
+                           const RenderView& view, const RenderSettings& settings, float heightScale,
+                           std::size_t windowCount, const SceneTerrain& terrain, const glm::vec4& clipPlane)
+{
     glViewport(0, 0, gbuffer.Width(), gbuffer.Height());
     glEnable(GL_DEPTH_TEST);
     // ブレンドが有効なままだと アルファ未定義の出力は書き込みが丸ごと消える
@@ -81,7 +84,6 @@ void GeometryPass::Execute(const GBuffer &gbuffer, const SceneGeometry &geometry
     windowShader_.setVec4("clipPlane", clipPlane);
     settings.windowMaterial.applyToShader(windowShader_);
     geometry.DrawWindows(windowShader_, windowCount);
-
 }
 
 } // namespace gl

@@ -1,7 +1,8 @@
 #pragma once
 
 // OS環境ごとに使えるOpenGLのきのうさをこのファイルにまとめる
-namespace gl::platform {
+namespace gl::platform
+{
 #ifdef __APPLE__ // Mac での設定
 // バージョン
 inline constexpr int kContextMajorVersion = 4;
@@ -14,12 +15,12 @@ inline constexpr bool kSupportComputeShader = false; // Bloom のコンピュー
 #else // Mac 以外
 
 inline constexpr int kContextMajorVersion = 4;
-inline constexpr int kContextMinorVersion = 6; 
+inline constexpr int kContextMinorVersion = 6;
 
-inline constexpr bool kRequiresForwardCompatContext = false; 
+inline constexpr bool kRequiresForwardCompatContext = false;
 inline constexpr const char* kGlslVersionLine = "#version 460 core";
-inline constexpr bool kSupportComputeShader = true; 
+inline constexpr bool kSupportComputeShader = true;
 
 #endif
 
-}
+} // namespace gl::platform

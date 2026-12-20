@@ -1,15 +1,16 @@
 #pragma once
+#include "asset/MeshDistanceFieldCache.h"
 #include "core/FrameArena.h"
 #include "debug/CollisionDebugDraw.h"
 #include "debug/GpuProfiler.h"
 #include "gl/GlHandle.h"
 #include "gl/NoiseTexture.h"
 #include "gl/TextureCache.h"
-#include "render/ibl/IblBaker.h"
 #include "render/GeometryData.h"
 #include "render/RenderSettings.h"
 #include "render/RenderView.h"
 #include "render/SceneGeometry.h"
+#include "render/ibl/IblBaker.h"
 #include "render/ibl/IblMaps.h"
 #include "render/pass/BloomPass.h"
 #include "render/pass/DeferredLightingPass.h"
@@ -28,19 +29,19 @@
 #include "scene/Camera.h"
 #include "scene/Collision.h"
 #include "scene/SceneModels.h"
-#include "asset/MeshDistanceFieldCache.h"
 #include "scene/SceneTerrain.h"
+#include <exec/static_thread_pool.hpp>
 #include <glm/glm.hpp>
 #include <memory>
-#include <vector>
 #include <utility>
-#include <exec/static_thread_pool.hpp>
+#include <vector>
 
 /**
  * @brief シーンのジオメトリ・ライト・レンダーパイプライン全体を所有し 1フレームの描画を統括する
  */
-class Scene {
-  public:
+class Scene
+{
+public:
     /**
      * @brief シーンを初期化する
      *
@@ -58,22 +59,22 @@ class Scene {
     void Render(float deltaTime, float heightScale);
 
     /// 実行時に変更できる描画設定への参照
-    gl::RenderSettings &Settings() { return settings_; }
+    gl::RenderSettings& Settings() { return settings_; }
 
     // 三人称カメラの追従先 対象のモデルが読み込めていなければ nullptr
-    const glm::vec3 *FollowTargetPosition() const { return models_.FollowTargetPosition(); }
+    const glm::vec3* FollowTargetPosition() const { return models_.FollowTargetPosition(); }
 
     // 操作対象 読み込めていなければ nullptr
-    Character *PlayerCharacter() { return models_.PlayerCharacter(); }
+    Character* PlayerCharacter() { return models_.PlayerCharacter(); }
 
-    const gl::CollisionWorld &Colliders() const { return colliders_; }
+    const gl::CollisionWorld& Colliders() const { return colliders_; }
 
-    const gl::GpuProfiler &Profiler() const { return profiler_; }
+    const gl::GpuProfiler& Profiler() const { return profiler_; }
 
     /// 床の平面反射を描いたテクスチャを返す
     GLuint ReflectionColor() const { return reflectionTarget_.Color(); }
 
-  private:
+private:
     /// 壁と立方体から衝突判定用の直方体を作る
     void initColliders();
     /// 全パスが参照する View/Projection の UBO を確保する
@@ -96,17 +97,13 @@ class Scene {
     // その場で bulk して待つ短い仕事用
     exec::static_thread_pool bulkTaskPool_;
 
-    decltype(gl::StartPrepareTerrain( // 関数の型だけをコンパイル時に取得する
-      std::declval<exec::static_thread_pool::scheduler>() // オブジェクトを生成せずに型schedulerの値を使う
-    )) terrainPrepareSender_;
+    decltype(gl::StartPrepareTerrain(                       // 関数の型だけをコンパイル時に取得する
+        std::declval<exec::static_thread_pool::scheduler>() // オブジェクトを生成せずに型schedulerの値を使う
+        )) terrainPrepareSender_;
 
-    decltype(gl::StartBakeIblMaps(
-      std::declval<exec::static_thread_pool::scheduler>()
-    )) bakeIblPrepareSender_;
+    decltype(gl::StartBakeIblMaps(std::declval<exec::static_thread_pool::scheduler>())) bakeIblPrepareSender_;
 
-    decltype(gl::StartImportModel(
-      std::declval<exec::static_thread_pool::scheduler>()
-    )) importModelSender_;
+    decltype(gl::StartImportModel(std::declval<exec::static_thread_pool::scheduler>())) importModelSender_;
 
     gl::CollisionWorld colliders_; // 壁と立方体を直方体として持つ
     gl::SceneGeometry geometry_;

@@ -1,22 +1,35 @@
 #include "app/InputState.h"
 
-InputMode InputState::Mode() const { return mode_; }
+InputMode InputState::Mode() const
+{
+    return mode_;
+}
 
-bool InputState::IsGameplay() const { return mode_ == InputMode::Gameplay; }
+bool InputState::IsGameplay() const
+{
+    return mode_ == InputMode::Gameplay;
+}
 
-bool InputState::IsPaused() const { return mode_ == InputMode::Paused; }
+bool InputState::IsPaused() const
+{
+    return mode_ == InputMode::Paused;
+}
 
-void InputState::SetMode(InputMode mode) {
-    if (mode_ == mode) return;
+void InputState::SetMode(InputMode mode)
+{
+    if (mode_ == mode)
+        return;
     mode_ = mode;
     modeChanged_ = true;
 }
 
-void InputState::TogglePause() {
+void InputState::TogglePause()
+{
     SetMode(IsGameplay() ? InputMode::Paused : InputMode::Gameplay);
 }
 
-bool InputState::ConsumeModeChanged() {
+bool InputState::ConsumeModeChanged()
+{
     const bool changed = modeChanged_;
     modeChanged_ = false;
     return changed;

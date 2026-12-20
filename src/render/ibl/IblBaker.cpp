@@ -8,8 +8,10 @@
 #include <iostream>
 #include <stb_image.h>
 
-namespace gl {
-namespace {
+namespace gl
+{
+namespace
+{
 
 constexpr unsigned int kEnvCubemapSize = 512;
 // 畳み込み後は極めて低周波なので 解像度を上げても情報が増えない
@@ -20,20 +22,22 @@ constexpr unsigned int kBrdfLutSize = 512;
 
 } // namespace
 
-IblMaps BakeIblMaps(const SceneGeometry &geometry, int viewportWidth, int viewportHeight, const DecodedHDR &decodedHdr) {
+IblMaps BakeIblMaps(const SceneGeometry& geometry, int viewportWidth, int viewportHeight, const DecodedHDR& decodedHdr)
+{
     IblMaps maps;
 
-    if (!decodedHdr.Pixels()) 
+    if (!decodedHdr.Pixels())
     {
         std::cout << "ERROR::IBL:: Failed to load HDR environment map" << std::endl;
         return maps;
-     }
+    }
 
     // 焼き終われば用済みなのでここのスコープに閉じる
     TextureHandle hdrTexture;
     hdrTexture.create();
     glBindTexture(GL_TEXTURE_2D, hdrTexture);
-    glTexImage2D(GL_TEXTURE_2D, 0, GL_RGB16F, decodedHdr.Width(), decodedHdr.Height(), 0, GL_RGB, GL_FLOAT, decodedHdr.Pixels());
+    glTexImage2D(GL_TEXTURE_2D, 0, GL_RGB16F, decodedHdr.Width(), decodedHdr.Height(), 0, GL_RGB, GL_FLOAT,
+                 decodedHdr.Pixels());
     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
@@ -67,8 +71,7 @@ IblMaps BakeIblMaps(const SceneGeometry &geometry, int viewportWidth, int viewpo
     /* --- equirectangular -> cubemap --- */
     // こちらは描き込み先なので 3成分フォーマットを選んではいけない
     // prefilter がサンプルの粗密に応じてミップを引くので ミップ付きにしておく
-    CreateCubemap(maps.envCubemap, GL_RGBA16F, GL_RGBA, GL_FLOAT, kEnvCubemapSize, GL_LINEAR_MIPMAP_LINEAR,
-                  GL_LINEAR);
+    CreateCubemap(maps.envCubemap, GL_RGBA16F, GL_RGBA, GL_FLOAT, kEnvCubemapSize, GL_LINEAR_MIPMAP_LINEAR, GL_LINEAR);
 
     glBindFramebuffer(GL_FRAMEBUFFER, captureFBO);
     glBindRenderbuffer(GL_RENDERBUFFER, captureRBO);
@@ -82,7 +85,8 @@ IblMaps BakeIblMaps(const SceneGeometry &geometry, int viewportWidth, int viewpo
     glBindTexture(GL_TEXTURE_2D, hdrTexture);
 
     glViewport(0, 0, kEnvCubemapSize, kEnvCubemapSize);
-    for (unsigned int i = 0; i < 6; ++i) {
+    for (unsigned int i = 0; i < 6; ++i)
+    {
         equirectToCubemapShader.setMat4("view", captureViews[i]);
         glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_CUBE_MAP_POSITIVE_X + i,
                                maps.envCubemap, 0);
@@ -106,7 +110,8 @@ IblMaps BakeIblMaps(const SceneGeometry &geometry, int viewportWidth, int viewpo
     glBindTexture(GL_TEXTURE_CUBE_MAP, maps.envCubemap);
 
     glViewport(0, 0, kIrradianceSize, kIrradianceSize);
-    for (unsigned int i = 0; i < 6; ++i) {
+    for (unsigned int i = 0; i < 6; ++i)
+    {
         irradianceShader.setMat4("view", captureViews[i]);
         glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_CUBE_MAP_POSITIVE_X + i,
                                maps.irradianceMap, 0);
@@ -116,8 +121,7 @@ IblMaps BakeIblMaps(const SceneGeometry &geometry, int viewportWidth, int viewpo
 
     /* --- cubemap -> prefilter（roughness ごとにミップへ焼く） --- */
     // roughness の連続変化をミップ間の補間で表現するので TRILINEAR が必須
-    CreateCubemap(maps.prefilterMap, GL_RGBA16F, GL_RGBA, GL_FLOAT, kPrefilterSize, GL_LINEAR_MIPMAP_LINEAR,
-                  GL_LINEAR);
+    CreateCubemap(maps.prefilterMap, GL_RGBA16F, GL_RGBA, GL_FLOAT, kPrefilterSize, GL_LINEAR_MIPMAP_LINEAR, GL_LINEAR);
     glGenerateMipmap(GL_TEXTURE_CUBE_MAP); // 各レベルの領域だけ確保させる
 
     prefilterShader.use();
@@ -127,7 +131,8 @@ IblMaps BakeIblMaps(const SceneGeometry &geometry, int viewportWidth, int viewpo
     glActiveTexture(GL_TEXTURE0);
     glBindTexture(GL_TEXTURE_CUBE_MAP, maps.envCubemap);
 
-    for (unsigned int mip = 0; mip < kPrefilterMipLevels; ++mip) {
+    for (unsigned int mip = 0; mip < kPrefilterMipLevels; ++mip)
+    {
         const unsigned int mipSize = kPrefilterSize >> mip;
         glBindRenderbuffer(GL_RENDERBUFFER, captureRBO);
         glRenderbufferStorage(GL_RENDERBUFFER, GL_DEPTH_COMPONENT24, mipSize, mipSize);
@@ -135,7 +140,8 @@ IblMaps BakeIblMaps(const SceneGeometry &geometry, int viewportWidth, int viewpo
 
         const float roughness = static_cast<float>(mip) / static_cast<float>(kPrefilterMipLevels - 1);
         prefilterShader.setFloat("roughness", roughness);
-        for (unsigned int i = 0; i < 6; ++i) {
+        for (unsigned int i = 0; i < 6; ++i)
+        {
             prefilterShader.setMat4("view", captureViews[i]);
             glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_CUBE_MAP_POSITIVE_X + i,
                                    maps.prefilterMap, mip);

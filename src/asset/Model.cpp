@@ -4,31 +4,37 @@
 #include "debug/startup_timer.h"
 
 #include <assimp/anim.h>
-#include <iostream>
-#include <stdexcept>
 #include <cmath>
-#include <limits>
-#include <utility>
 #include <glm/gtc/matrix_transform.hpp>
 #include <glm/gtc/quaternion.hpp>
+#include <iostream>
+#include <limits>
+#include <stdexcept>
+#include <utility>
 #define GLM_ENABLE_EXPERIMENTAL
 
 #include <glm/gtx/matrix_decompose.hpp>
 
-namespace {
+namespace
+{
 
 // aiMatrix4x4 は行優先 glm::mat4 は列優先なので転置しながら詰め替える
-glm::mat4 toGlm(const aiMatrix4x4 &m) {
+glm::mat4 toGlm(const aiMatrix4x4& m)
+{
     return glm::mat4(m.a1, m.b1, m.c1, m.d1, m.a2, m.b2, m.c2, m.d2, m.a3, m.b3, m.c3, m.d3, m.a4, m.b4, m.c4, m.d4);
 }
 
 /// 空いているボーンスロットへ影響を1件追加する
-void addBoneInfluence(gl::Vertex &vertex, int boneIndex, float weight) {
-    if (weight <= 0.0f) {
+void addBoneInfluence(gl::Vertex& vertex, int boneIndex, float weight)
+{
+    if (weight <= 0.0f)
+    {
         return;
     }
-    for (int i = 0; i < gl::kMaxBoneInfluence; ++i) {
-        if (vertex.boneWeights[i] == 0.0f) {
+    for (int i = 0; i < gl::kMaxBoneInfluence; ++i)
+    {
+        if (vertex.boneWeights[i] == 0.0f)
+        {
             vertex.boneIds[i] = boneIndex;
             vertex.boneWeights[i] = weight;
             return;
@@ -38,9 +44,12 @@ void addBoneInfluence(gl::Vertex &vertex, int boneIndex, float weight) {
 }
 
 // time をはさむ前側のキーの添え字とその区間内での補間率を返す
-template <typename T> std::pair<size_t, float> findSegment(const std::vector<AnimationKey<T>> &keys, float time) {
-    for (size_t i = 0; i + 1 < keys.size(); ++i) {
-        if (time < keys[i + 1].time) {
+template <typename T> std::pair<size_t, float> findSegment(const std::vector<AnimationKey<T>>& keys, float time)
+{
+    for (size_t i = 0; i + 1 < keys.size(); ++i)
+    {
+        if (time < keys[i + 1].time)
+        {
             const float span = keys[i + 1].time - keys[i].time;
             return {i, span > 0.0f ? (time - keys[i].time) / span : 0.0f};
         }
@@ -49,20 +58,28 @@ template <typename T> std::pair<size_t, float> findSegment(const std::vector<Ani
 }
 
 // アニメーションによる位置とスケールの補完
-glm::vec3 sampleVec3(const std::vector<AnimationKey<glm::vec3>> &keys, float time, const glm::vec3 &fallback) {
-    if (keys.empty()) return fallback;
+glm::vec3 sampleVec3(const std::vector<AnimationKey<glm::vec3>>& keys, float time, const glm::vec3& fallback)
+{
+    if (keys.empty())
+        return fallback;
     // 最初のキーは 0 tick とは限らないので 範囲外は端の値で固定
-    if (time <= keys.front().time) return keys.front().value;
-    if (time >= keys.back().time) return keys.back().value;
+    if (time <= keys.front().time)
+        return keys.front().value;
+    if (time >= keys.back().time)
+        return keys.back().value;
     const auto [index, factor] = findSegment(keys, time);
     return glm::mix(keys[index].value, keys[index + 1].value, factor);
 }
 
 // アニメーションによる回転の補完
-glm::quat sampleQuat(const std::vector<AnimationKey<glm::quat>> &keys, float time) {
-    if (keys.empty()) return glm::quat(1.0f, 0.0f, 0.0f, 0.0f);
-    if (time <= keys.front().time) return keys.front().value;
-    if (time >= keys.back().time) return keys.back().value;
+glm::quat sampleQuat(const std::vector<AnimationKey<glm::quat>>& keys, float time)
+{
+    if (keys.empty())
+        return glm::quat(1.0f, 0.0f, 0.0f, 0.0f);
+    if (time <= keys.front().time)
+        return keys.front().value;
+    if (time >= keys.back().time)
+        return keys.back().value;
 
     const auto [index, factor] = findSegment(keys, time);
     // 線形補間だと単位長からずれて回転速度がムラになるので slerp を使う
@@ -70,28 +87,31 @@ glm::quat sampleQuat(const std::vector<AnimationKey<glm::quat>> &keys, float tim
 }
 } // namespace
 
-Model::Model(const std::string &path, TextureCache &cache, gl::MeshDistanceFieldCache &sdfCache,
+Model::Model(const std::string& path, TextureCache& cache, gl::MeshDistanceFieldCache& sdfCache,
              std::unique_ptr<Assimp::Importer> importer)
-    : path_(path), cache_(cache), sdfCache_(sdfCache) {
+    : path_(path), cache_(cache), sdfCache_(sdfCache)
+{
     loadModel(path, *importer);
 }
 
-std::unique_ptr<Assimp::Importer> ImportModelFile(const std::string &path)
+std::unique_ptr<Assimp::Importer> ImportModelFile(const std::string& path)
 {
     std::unique_ptr<Assimp::Importer> importer = std::make_unique<Assimp::Importer>();
     { // assimpの読み込み処理
         gl::ScopedStartupTimer importTimer("Import " + path, false);
         // LimitBoneWeights は1頂点あたりの影響を4本へ切り詰める gl::Vertex の枠と一致させるため必須
         importer->ReadFile(path, aiProcess_Triangulate | aiProcess_FlipUVs | aiProcess_CalcTangentSpace |
-                                            aiProcess_GenSmoothNormals | aiProcess_LimitBoneWeights);
+                                     aiProcess_GenSmoothNormals | aiProcess_LimitBoneWeights);
     }
     return importer;
 }
 
-void Model::loadModel(const std::string &path, const Assimp::Importer &importer) {
-    const aiScene *scene = importer.GetScene();
-    
-    if (!scene || scene->mFlags & AI_SCENE_FLAGS_INCOMPLETE || !scene->mRootNode) {
+void Model::loadModel(const std::string& path, const Assimp::Importer& importer)
+{
+    const aiScene* scene = importer.GetScene();
+
+    if (!scene || scene->mFlags & AI_SCENE_FLAGS_INCOMPLETE || !scene->mRootNode)
+    {
         throw std::runtime_error("ERROR::ASSIMP::" + std::string(importer.GetErrorString()));
     }
     const size_t slash = path.find_last_of("/\\"); // '/'または'\'が最後に出現する位置を探す
@@ -137,7 +157,8 @@ void Model::loadModel(const std::string &path, const Assimp::Importer &importer)
     boneMatrices_.assign(bones_.size(), glm::mat4(1.0f));
     updateBoneMatrices(root_, glm::mat4(1.0f), 0.0f);
 
-    if (!boneMatrices_.empty()) {
+    if (!boneMatrices_.empty())
+    {
         boneUBO_.create();
         glBindBuffer(GL_UNIFORM_BUFFER, boneUBO_);
         // シェーダーの配列長は MAX_BONES 固定なので 実際のボーン数に関わらず枠ぶん確保する
@@ -148,17 +169,20 @@ void Model::loadModel(const std::string &path, const Assimp::Importer &importer)
 }
 
 /// バインドポーズの AABB をノード階層をたどって求める
-void Model::accumulateBounds(const ModelNode &node, const glm::mat4 &parentTransform) {
+void Model::accumulateBounds(const ModelNode& node, const glm::mat4& parentTransform)
+{
     const glm::mat4 worldTransform = parentTransform * node.localTransform;
 
-    for (const unsigned int index : node.meshIndices) {
-        const Mesh &mesh = meshes_[index];
+    for (const unsigned int index : node.meshIndices)
+    {
+        const Mesh& mesh = meshes_[index];
         // drawNode と同じ規則で スキンメッシュはノード変換を使わない
-        const glm::mat4 &transform = mesh.IsSkinned() ? root_.localTransform : worldTransform;
-        const glm::vec3 &min = mesh.BoundsMin();
-        const glm::vec3 &max = mesh.BoundsMax();
+        const glm::mat4& transform = mesh.IsSkinned() ? root_.localTransform : worldTransform;
+        const glm::vec3& min = mesh.BoundsMin();
+        const glm::vec3& max = mesh.BoundsMax();
 
-        for (int corner = 0; corner < 8; ++corner) {
+        for (int corner = 0; corner < 8; ++corner)
+        {
             const glm::vec3 local((corner & 1) ? max.x : min.x, (corner & 2) ? max.y : min.y,
                                   (corner & 4) ? max.z : min.z);
             const glm::vec3 world = glm::vec3(transform * glm::vec4(local, 1.0f));
@@ -167,38 +191,47 @@ void Model::accumulateBounds(const ModelNode &node, const glm::mat4 &parentTrans
         }
     }
 
-    for (const ModelNode &child : node.children)
+    for (const ModelNode& child : node.children)
         accumulateBounds(child, worldTransform);
 }
 
 /// ノード階層をたどり 静的メッシュ（ボーン無し）ごとに距離場を焼く 起動時に一度だけ呼ぶ想定
-void Model::buildStaticDistanceFields(const ModelNode &node, const glm::mat4 &parentTransform) {
+void Model::buildStaticDistanceFields(const ModelNode& node, const glm::mat4& parentTransform)
+{
     // メッシュのノード空間からモデルのルート空間への変換　Scene 上のワールド変換ではない（SceneModels 側で modelMatrix
     // と合成する）
     const glm::mat4 nodeToModelRoot = parentTransform * node.localTransform;
 
-    for (const unsigned int index : node.meshIndices) {
-        const Mesh &mesh = meshes_[index];
-        if (!mesh.IsSkinned()) staticDistanceFields_.push_back({sdfCache_.get(path_, index, mesh), nodeToModelRoot});
+    for (const unsigned int index : node.meshIndices)
+    {
+        const Mesh& mesh = meshes_[index];
+        if (!mesh.IsSkinned())
+            staticDistanceFields_.push_back({sdfCache_.get(path_, index, mesh), nodeToModelRoot});
     }
 
-    for (const ModelNode &child : node.children)
+    for (const ModelNode& child : node.children)
         buildStaticDistanceFields(child, nodeToModelRoot);
 }
 
-bool Model::isAnimationFinished() const {
-    if (activeAnimation_ >= 0 && !isLoopAnimation_ && animationTime_ >= animations_[activeAnimation_].duration) {
+bool Model::isAnimationFinished() const
+{
+    if (activeAnimation_ >= 0 && !isLoopAnimation_ && animationTime_ >= animations_[activeAnimation_].duration)
+    {
         return true;
     }
     return false;
 }
 
 /// アニメーションを再生する
-void Model::PlayAnimation(const std::string &name, bool isLoopAnimation, float playbackSpeed) {
+void Model::PlayAnimation(const std::string& name, bool isLoopAnimation, float playbackSpeed)
+{
     // 探索時に二分木探索をしてもいいかと思ったけど、せいぜい数十個程度のアニメーションしかないので線形探索で十分
-    for (size_t i = 0; i < animations_.size(); ++i) {
-        if (animations_[i].name == name) {
-            if (activeAnimation_ == static_cast<int>(i)) {
+    for (size_t i = 0; i < animations_.size(); ++i)
+    {
+        if (animations_[i].name == name)
+        {
+            if (activeAnimation_ == static_cast<int>(i))
+            {
                 return; // すでに再生中
             }
             activeAnimation_ = static_cast<int>(i);
@@ -216,7 +249,8 @@ void Model::PlayAnimation(const std::string &name, bool isLoopAnimation, float p
 }
 
 /// boneMatrices_ を UBO へ書き込む
-void Model::uploadBoneMatrices() {
+void Model::uploadBoneMatrices()
+{
     glBindBuffer(GL_UNIFORM_BUFFER, boneUBO_);
     // std140 の mat4 配列は 64 バイト刻みで glm::mat4 の並びとそのまま一致する
     glBufferSubData(GL_UNIFORM_BUFFER, 0, boneMatrices_.size() * sizeof(glm::mat4), boneMatrices_.data());
@@ -224,15 +258,18 @@ void Model::uploadBoneMatrices() {
 }
 
 /// aiNode を ModelNode へ変換し 子ノードを再帰的に処理する
-ModelNode Model::processNode(const aiNode *node, const aiScene *scene) {
+ModelNode Model::processNode(const aiNode* node, const aiScene* scene)
+{
     ModelNode result;
     result.name = node->mName.C_Str();
     result.localTransform = toGlm(node->mTransformation);
 
-    for (unsigned int i = 0; i < node->mNumMeshes; ++i) {
+    for (unsigned int i = 0; i < node->mNumMeshes; ++i)
+    {
         const unsigned int aiIndex = node->mMeshes[i];
         const auto found = meshIndexByAiIndex_.find(aiIndex);
-        if (found != meshIndexByAiIndex_.end()) {
+        if (found != meshIndexByAiIndex_.end())
+        {
             result.meshIndices.push_back(found->second);
             continue;
         }
@@ -242,31 +279,39 @@ ModelNode Model::processNode(const aiNode *node, const aiScene *scene) {
         result.meshIndices.push_back(ownIndex);
     }
 
-    for (unsigned int i = 0; i < node->mNumChildren; ++i) {
+    for (unsigned int i = 0; i < node->mNumChildren; ++i)
+    {
         result.children.push_back(processNode(node->mChildren[i], scene));
     }
     return result;
 }
 
 /// aiMesh から頂点・インデックス・マテリアルを組み立て Mesh を作る
-Mesh Model::processMesh(const aiMesh *mesh, const aiScene *scene) {
+Mesh Model::processMesh(const aiMesh* mesh, const aiScene* scene)
+{
     std::vector<gl::Vertex> vertices;
     vertices.reserve(mesh->mNumVertices);
 
-    for (unsigned int i = 0; i < mesh->mNumVertices; ++i) {
+    for (unsigned int i = 0; i < mesh->mNumVertices; ++i)
+    {
         gl::Vertex vertex;
         vertex.position = {mesh->mVertices[i].x, mesh->mVertices[i].y, mesh->mVertices[i].z};
 
-        if (mesh->HasNormals()) {
+        if (mesh->HasNormals())
+        {
             vertex.normal = {mesh->mNormals[i].x, mesh->mNormals[i].y, mesh->mNormals[i].z};
         }
-        if (mesh->mTextureCoords[0]) {
+        if (mesh->mTextureCoords[0])
+        {
             vertex.uv = {mesh->mTextureCoords[0][i].x, mesh->mTextureCoords[0][i].y};
-        } else {
+        }
+        else
+        {
             vertex.uv = glm::vec2(0.0f, 0.0f);
         }
         // UV を持たないメッシュでは CalcTangentSpace が接空間を作れず 零ベクトルのままになる
-        if (mesh->HasTangentsAndBitangents()) {
+        if (mesh->HasTangentsAndBitangents())
+        {
             vertex.tangent = {mesh->mTangents[i].x, mesh->mTangents[i].y, mesh->mTangents[i].z};
             vertex.bitangent = {mesh->mBitangents[i].x, mesh->mBitangents[i].y, mesh->mBitangents[i].z};
         }
@@ -274,9 +319,11 @@ Mesh Model::processMesh(const aiMesh *mesh, const aiScene *scene) {
     }
 
     std::vector<unsigned int> indices;
-    for (unsigned int i = 0; i < mesh->mNumFaces; i++) {
-        const aiFace &face = mesh->mFaces[i];
-        for (unsigned int j = 0; j < face.mNumIndices; j++) {
+    for (unsigned int i = 0; i < mesh->mNumFaces; i++)
+    {
+        const aiFace& face = mesh->mFaces[i];
+        for (unsigned int j = 0; j < face.mNumIndices; j++)
+        {
             indices.push_back(face.mIndices[j]);
         }
     }
@@ -288,23 +335,28 @@ Mesh Model::processMesh(const aiMesh *mesh, const aiScene *scene) {
 }
 
 /// ボーン情報を集め 各頂点にボーンの影響を書き込む
-void Model::loadBones(const aiMesh *mesh, std::vector<gl::Vertex> &vertices) {
-    for (unsigned int i = 0; i < mesh->mNumBones; ++i) {
-        const aiBone *bone = mesh->mBones[i];
+void Model::loadBones(const aiMesh* mesh, std::vector<gl::Vertex>& vertices)
+{
+    for (unsigned int i = 0; i < mesh->mNumBones; ++i)
+    {
+        const aiBone* bone = mesh->mBones[i];
         const std::string name = bone->mName.C_Str();
 
         // 同じボーンが複数のメッシュに現れるので モデル全体で通し番号を振る
         const auto inserted = bones_.try_emplace(name);
-        BoneInfo &info = inserted.first->second;
-        if (inserted.second) {
+        BoneInfo& info = inserted.first->second;
+        if (inserted.second)
+        {
             info.index = static_cast<int>(bones_.size()) - 1;
             // メッシュ空間からボーン空間への変換（バインドポーズでのボーン位置の逆行列）
             info.offset = toGlm(bone->mOffsetMatrix);
         }
 
-        for (unsigned int w = 0; w < bone->mNumWeights; ++w) {
-            const aiVertexWeight &weight = bone->mWeights[w];
-            if (weight.mVertexId < vertices.size()) {
+        for (unsigned int w = 0; w < bone->mNumWeights; ++w)
+        {
+            const aiVertexWeight& weight = bone->mWeights[w];
+            if (weight.mVertexId < vertices.size())
+            {
                 addBoneInfluence(vertices[weight.mVertexId], info.index, weight.mWeight);
             }
         }
@@ -312,50 +364,60 @@ void Model::loadBones(const aiMesh *mesh, std::vector<gl::Vertex> &vertices) {
 }
 
 /// aiMaterial から PBR テクスチャと factor を読み取る
-gl::PbrMaterial Model::loadMaterial(const aiMaterial *mat, const aiScene *scene) {
+gl::PbrMaterial Model::loadMaterial(const aiMaterial* mat, const aiScene* scene)
+{
     gl::PbrMaterial material;
 
     material.baseColorMap = loadTexture(mat, aiTextureType_BASE_COLOR, ColorSpace::SRGB, scene);
-    if (!material.baseColorMap) {
+    if (!material.baseColorMap)
+    {
         // obj / mtl のような glTF 以前の形式向けのフォールバック
         material.baseColorMap = loadTexture(mat, aiTextureType_DIFFUSE, ColorSpace::SRGB, scene);
     }
 
     // metallic と roughness は同じ1枚を指す Assimp の版によってどの型で返るかが違う
     material.metallicRoughnessMap = loadTexture(mat, aiTextureType_GLTF_METALLIC_ROUGHNESS, ColorSpace::Linear, scene);
-    if (!material.metallicRoughnessMap) {
+    if (!material.metallicRoughnessMap)
+    {
         material.metallicRoughnessMap = loadTexture(mat, aiTextureType_METALNESS, ColorSpace::Linear, scene);
     }
-    if (!material.metallicRoughnessMap) {
+    if (!material.metallicRoughnessMap)
+    {
         material.metallicRoughnessMap = loadTexture(mat, aiTextureType_DIFFUSE_ROUGHNESS, ColorSpace::Linear, scene);
     }
 
     material.normalMap = loadTexture(mat, aiTextureType_NORMALS, ColorSpace::Linear, scene);
-    if (!material.normalMap) {
+    if (!material.normalMap)
+    {
         // obj は法線マップを HEIGHT として持つことがある
         material.normalMap = loadTexture(mat, aiTextureType_HEIGHT, ColorSpace::Linear, scene);
     }
 
     material.occlusionMap = loadTexture(mat, aiTextureType_AMBIENT_OCCLUSION, ColorSpace::Linear, scene);
-    if (!material.occlusionMap) {
+    if (!material.occlusionMap)
+    {
         material.occlusionMap = loadTexture(mat, aiTextureType_LIGHTMAP, ColorSpace::Linear, scene);
     }
 
     material.emissiveMap = loadTexture(mat, aiTextureType_EMISSIVE, ColorSpace::SRGB, scene);
 
     aiColor4D baseColor;
-    if (mat->Get(AI_MATKEY_BASE_COLOR, baseColor) == AI_SUCCESS) {
+    if (mat->Get(AI_MATKEY_BASE_COLOR, baseColor) == AI_SUCCESS)
+    {
         material.baseColorFactor = {baseColor.r, baseColor.g, baseColor.b};
     }
     float factor = 0.0f;
-    if (mat->Get(AI_MATKEY_METALLIC_FACTOR, factor) == AI_SUCCESS) {
+    if (mat->Get(AI_MATKEY_METALLIC_FACTOR, factor) == AI_SUCCESS)
+    {
         material.metallic = factor;
     }
-    if (mat->Get(AI_MATKEY_ROUGHNESS_FACTOR, factor) == AI_SUCCESS) {
+    if (mat->Get(AI_MATKEY_ROUGHNESS_FACTOR, factor) == AI_SUCCESS)
+    {
         material.roughness = factor;
     }
     aiColor3D emissive;
-    if (mat->Get(AI_MATKEY_COLOR_EMISSIVE, emissive) == AI_SUCCESS) {
+    if (mat->Get(AI_MATKEY_COLOR_EMISSIVE, emissive) == AI_SUCCESS)
+    {
         material.emissiveFactor = {emissive.r, emissive.g, emissive.b};
     }
 
@@ -363,9 +425,11 @@ gl::PbrMaterial Model::loadMaterial(const aiMaterial *mat, const aiScene *scene)
 }
 
 /// type のテクスチャを TextureCache 経由でロードする 無ければ nullptr
-std::shared_ptr<Texture> Model::loadTexture(const aiMaterial *mat, aiTextureType type, ColorSpace colorSpace,
-                                            const aiScene *scene) {
-    if (mat->GetTextureCount(type) == 0) {
+std::shared_ptr<Texture> Model::loadTexture(const aiMaterial* mat, aiTextureType type, ColorSpace colorSpace,
+                                            const aiScene* scene)
+{
+    if (mat->GetTextureCount(type) == 0)
+    {
         return nullptr;
     }
 
@@ -373,8 +437,10 @@ std::shared_ptr<Texture> Model::loadTexture(const aiMaterial *mat, aiTextureType
     mat->GetTexture(type, 0, &reference);
 
     // glb はテクスチャの実体がファイルではなく scene->mTextures にあり パスは "*0" のような参照になる
-    if (const aiTexture *embedded = scene->GetEmbeddedTexture(reference.C_Str())) {
-        if (embedded->mHeight != 0) {
+    if (const aiTexture* embedded = scene->GetEmbeddedTexture(reference.C_Str()))
+    {
+        if (embedded->mHeight != 0)
+        {
             // 非圧縮の生ピクセル glb では出てこないので未対応にしておく
             std::cerr << "Unsupported uncompressed embedded texture: " << path_ << " " << reference.C_Str()
                       << std::endl;
@@ -382,15 +448,17 @@ std::shared_ptr<Texture> Model::loadTexture(const aiMaterial *mat, aiTextureType
         }
         // mHeight == 0 のとき mWidth はピクセル数ではなくバイト数
         return cache_.getEmbedded(path_ + "|" + reference.C_Str(),
-                                  reinterpret_cast<const unsigned char *>(embedded->pcData),
+                                  reinterpret_cast<const unsigned char*>(embedded->pcData),
                                   static_cast<int>(embedded->mWidth), false, colorSpace);
     }
 
     return cache_.get(directory_ + "/" + reference.C_Str(), false, colorSpace);
 }
 
-void Model::Draw(gl::Shader &shader, const glm::mat4 &modelMatrix) const {
-    if (!boneMatrices_.empty()) {
+void Model::Draw(gl::Shader& shader, const glm::mat4& modelMatrix) const
+{
+    if (!boneMatrices_.empty())
+    {
         glBindBufferBase(GL_UNIFORM_BUFFER, kBoneUBOBinding, boneUBO_);
     }
     // ボーン行列は globalInverse を掛けて root_.localTransform 分を打ち消しているので
@@ -404,61 +472,72 @@ void Model::Draw(gl::Shader &shader, const glm::mat4 &modelMatrix) const {
     shader.setBool("hasBones", false);
 }
 
-void Model::drawNode(const ModelNode &node, const glm::mat4 &parentTransform, const glm::mat4 &skinnedWorldTransform,
-                     gl::Shader &shader) const {
+void Model::drawNode(const ModelNode& node, const glm::mat4& parentTransform, const glm::mat4& skinnedWorldTransform,
+                     gl::Shader& shader) const
+{
     // updateBoneMatrices と同じ変換を辿らないと アニメーションするノードにぶら下がる
     // 非スキンメッシュだけがバインドポーズに取り残される
     const glm::mat4 worldTransform = parentTransform * nodePoseToMatrix(currentPose_.at(node.name));
 
-    for (const unsigned int index : node.meshIndices) {
-        const Mesh &mesh = meshes_[index];
+    for (const unsigned int index : node.meshIndices)
+    {
+        const Mesh& mesh = meshes_[index];
         shader.setMat4("model", mesh.IsSkinned() ? skinnedWorldTransform : worldTransform);
         shader.setBool("hasBones", mesh.IsSkinned());
         mesh.Draw(shader);
     }
 
-    for (const ModelNode &child : node.children) {
+    for (const ModelNode& child : node.children)
+    {
         drawNode(child, worldTransform, skinnedWorldTransform, shader);
     }
 }
 
 /// aiAnimation をすべて読み込み ノード名で引けるチャンネルにまとめる
-void Model::loadAnimations(const aiScene *scene) {
-    for (unsigned int i = 0; i < scene->mNumAnimations; ++i) {
-        const aiAnimation *source = scene->mAnimations[i];
+void Model::loadAnimations(const aiScene* scene)
+{
+    for (unsigned int i = 0; i < scene->mNumAnimations; ++i)
+    {
+        const aiAnimation* source = scene->mAnimations[i];
         Animation animation;
         animation.name = source->mName.C_Str();
         animation.duration = static_cast<float>(source->mDuration);
-        if (source->mTicksPerSecond != 0.0) animation.ticksPerSecond = static_cast<float>(source->mTicksPerSecond);
+        if (source->mTicksPerSecond != 0.0)
+            animation.ticksPerSecond = static_cast<float>(source->mTicksPerSecond);
 
-        for (unsigned int c = 0; c < source->mNumChannels; ++c) {
-            const aiNodeAnim *channel = source->mChannels[c];
+        for (unsigned int c = 0; c < source->mNumChannels; ++c)
+        {
+            const aiNodeAnim* channel = source->mChannels[c];
             NodeAnimation node;
 
             node.positions.reserve(channel->mNumPositionKeys);
-            for (unsigned int k = 0; k < channel->mNumPositionKeys; ++k) {
-                const aiVectorKey &key = channel->mPositionKeys[k];
+            for (unsigned int k = 0; k < channel->mNumPositionKeys; ++k)
+            {
+                const aiVectorKey& key = channel->mPositionKeys[k];
                 node.positions.push_back({static_cast<float>(key.mTime), {key.mValue.x, key.mValue.y, key.mValue.z}});
             }
 
             node.rotations.reserve(channel->mNumRotationKeys);
-            for (unsigned int k = 0; k < channel->mNumRotationKeys; ++k) {
-                const aiQuatKey &key = channel->mRotationKeys[k];
+            for (unsigned int k = 0; k < channel->mNumRotationKeys; ++k)
+            {
+                const aiQuatKey& key = channel->mRotationKeys[k];
                 // glm::quat の引数順は (w, x, y, z) aiQuaternion のメンバ並びと違う
                 node.rotations.push_back(
                     {static_cast<float>(key.mTime), glm::quat(key.mValue.w, key.mValue.x, key.mValue.y, key.mValue.z)});
             }
 
             node.scales.reserve(channel->mNumScalingKeys);
-            for (unsigned int k = 0; k < channel->mNumScalingKeys; ++k) {
-                const aiVectorKey &key = channel->mScalingKeys[k];
+            for (unsigned int k = 0; k < channel->mNumScalingKeys; ++k)
+            {
+                const aiVectorKey& key = channel->mScalingKeys[k];
                 node.scales.push_back({static_cast<float>(key.mTime), {key.mValue.x, key.mValue.y, key.mValue.z}});
             }
             animation.channels[channel->mNodeName.C_Str()] = std::move(node);
         }
         animations_.push_back(std::move(animation));
     }
-    if (!animations_.empty()) activeAnimation_ = 0;
+    if (!animations_.empty())
+        activeAnimation_ = 0;
 }
 
 // glm::mat4 Model::nodeTransform(const ModelNode &node, float time) const {
@@ -476,44 +555,51 @@ void Model::loadAnimations(const aiScene *scene) {
 //     return glm::translate(glm::mat4(1.0f), position) * glm::mat4_cast(rotation) * glm::scale(glm::mat4(1.0f), scale);
 // }
 
-NodePose Model::nodePose(const ModelNode &node, float time) const {
+NodePose Model::nodePose(const ModelNode& node, float time) const
+{
     NodePose pose;
-    if (activeAnimation_ < 0) {
+    if (activeAnimation_ < 0)
+    {
         glm::vec3 skew;
         glm::vec4 perspective;
         glm::decompose(node.localTransform, pose.scale, pose.rotation, pose.translation, skew, perspective);
         return pose;
     }
 
-    const Animation &animation = animations_[activeAnimation_];
+    const Animation& animation = animations_[activeAnimation_];
     const auto found = animation.channels.find(node.name);
-    if (found == animation.channels.end()) {
+    if (found == animation.channels.end())
+    {
         glm::vec3 skew;
         glm::vec4 perspective;
         glm::decompose(node.localTransform, pose.scale, pose.rotation, pose.translation, skew, perspective);
         return pose;
     }
-    const NodeAnimation &channel = found->second;
+    const NodeAnimation& channel = found->second;
     pose.translation = sampleVec3(channel.positions, time, glm::vec3(0.0f));
     pose.rotation = sampleQuat(channel.rotations, time);
     pose.scale = sampleVec3(channel.scales, time, glm::vec3(1.0f));
     return pose;
 }
 
-glm::mat4 Model::nodePoseToMatrix(const NodePose &pose) const {
+glm::mat4 Model::nodePoseToMatrix(const NodePose& pose) const
+{
     return glm::translate(glm::mat4(1.0f), pose.translation) * glm::mat4_cast(pose.rotation) *
            glm::scale(glm::mat4(1.0f), pose.scale);
 }
 
 /// ルートには親がないので 掛けても影響がない glm::mat4(1.0f) を第二引数として渡す
-void Model::updateBoneMatrices(const ModelNode &node, const glm::mat4 &parentTransform, float time) {
+void Model::updateBoneMatrices(const ModelNode& node, const glm::mat4& parentTransform, float time)
+{
 
     const auto found = bones_.find(node.name);
-    NodePose &currentPose = currentPose_[node.name] = nodePose(node, time);
+    NodePose& currentPose = currentPose_[node.name] = nodePose(node, time);
 
-    if (blendWeight_ < 1.0f) {
-        if (blendSourcePose_.find(node.name) != blendSourcePose_.end()) {
-            const NodePose &sourcePose = blendSourcePose_.at(node.name);
+    if (blendWeight_ < 1.0f)
+    {
+        if (blendSourcePose_.find(node.name) != blendSourcePose_.end())
+        {
+            const NodePose& sourcePose = blendSourcePose_.at(node.name);
             NodePose blendedPose;
             blendedPose.translation = glm::mix(sourcePose.translation, currentPose.translation, blendWeight_);
             blendedPose.rotation = glm::slerp(sourcePose.rotation, currentPose.rotation, blendWeight_);
@@ -523,28 +609,33 @@ void Model::updateBoneMatrices(const ModelNode &node, const glm::mat4 &parentTra
     }
     const glm::mat4 globalTransform = parentTransform * nodePoseToMatrix(currentPose);
 
-    if (found != bones_.end()) {
-        const BoneInfo &info = found->second;
+    if (found != bones_.end())
+    {
+        const BoneInfo& info = found->second;
         // globalInverse を掛けた分 drawNode 側でスキンメッシュに root_.localTransform を掛け直して辻褄を合わせる
         boneMatrices_[info.index] = globalInverseTransform_ * globalTransform * info.offset;
     }
-    for (const ModelNode &child : node.children)
+    for (const ModelNode& child : node.children)
         updateBoneMatrices(child, globalTransform, time);
 }
 
-void Model::UpdateAnimation(float deltaTime) {
-    if (activeAnimation_ < 0 || boneMatrices_.empty()) return;
+void Model::UpdateAnimation(float deltaTime)
+{
+    if (activeAnimation_ < 0 || boneMatrices_.empty())
+        return;
 
-    const Animation &animation = animations_[activeAnimation_];
+    const Animation& animation = animations_[activeAnimation_];
     animationTime_ += deltaTime * animation.ticksPerSecond * playbackSpeed_;
 
     blendElapsedTime_ += deltaTime;
 
     blendWeight_ = std::min(blendElapsedTime_ / kBlendDuration, 1.0f);
 
-    if (!isLoopAnimation_ && isAnimationFinished()) animationTime_ = animation.duration;
+    if (!isLoopAnimation_ && isAnimationFinished())
+        animationTime_ = animation.duration;
 
-    if (isLoopAnimation_ && animation.duration > 0.0f) animationTime_ = std::fmod(animationTime_, animation.duration);
+    if (isLoopAnimation_ && animation.duration > 0.0f)
+        animationTime_ = std::fmod(animationTime_, animation.duration);
 
     updateBoneMatrices(root_, glm::mat4(1.0f), animationTime_);
     uploadBoneMatrices();

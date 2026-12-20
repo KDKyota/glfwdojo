@@ -4,15 +4,18 @@
 #include <random>
 #include <vector>
 
-namespace gl {
+namespace gl
+{
 
-NoiseTexture::NoiseTexture() {
+NoiseTexture::NoiseTexture()
+{
     std::uniform_real_distribution<float> randomFloats(0.0f, 1.0f);
     std::default_random_engine generator;
 
     std::vector<glm::vec3> ssaoNoise;
     ssaoNoise.reserve(16);
-    for (unsigned int i = 0; i < 16; ++i) {
+    for (unsigned int i = 0; i < 16; ++i)
+    {
         // z = 0 にするのはZ軸まわりの回転にしたいから
         ssaoNoise.emplace_back(randomFloats(generator) * 2.0f - 1.0f, randomFloats(generator) * 2.0f - 1.0f, 0.0f);
     }

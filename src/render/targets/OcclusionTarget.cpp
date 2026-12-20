@@ -4,10 +4,12 @@
 
 #include <string>
 
-namespace gl {
+namespace gl
+{
 
-OcclusionTarget::OcclusionTarget(int width, int height, const char *debugName, int channelCount)
-    : width_(width), height_(height) {
+OcclusionTarget::OcclusionTarget(int width, int height, const char* debugName, int channelCount)
+    : width_(width), height_(height)
+{
     // 遮蔽率は [0,1] なので 1チャンネルあたり 8bit
     const GLint internalFormat = channelCount == 2 ? GL_RG8 : GL_R8;
     const GLenum format = channelCount == 2 ? GL_RG : GL_RED;
@@ -19,8 +21,7 @@ OcclusionTarget::OcclusionTarget(int width, int height, const char *debugName, i
 
     blurFbo_.create();
     glBindFramebuffer(GL_FRAMEBUFFER, blurFbo_);
-    AttachColorTarget(blurredBuffer_, GL_COLOR_ATTACHMENT0, internalFormat, format, GL_FLOAT, width, height,
-                      GL_LINEAR);
+    AttachColorTarget(blurredBuffer_, GL_COLOR_ATTACHMENT0, internalFormat, format, GL_FLOAT, width, height, GL_LINEAR);
     CheckFramebufferComplete((std::string(debugName) + "_BLUR").c_str());
 
     glBindFramebuffer(GL_FRAMEBUFFER, 0);

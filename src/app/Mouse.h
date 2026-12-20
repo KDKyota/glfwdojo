@@ -4,13 +4,14 @@
 /**
  * @brief マウス座標イベントから前フレームとの差分を計算する
  */
-class MouseState {
-  private:
+class MouseState
+{
+private:
     bool firstMouse_ = true;
     float lastX_ = 800.0f / 2.0f;
     float lastY_ = 600.0f / 2.0f;
 
-  public:
+public:
     /**
      * @brief 直前に呼んだ位置との差分を返す
      *

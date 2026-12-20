@@ -7,7 +7,8 @@
 
 #include "core/SceneUnits.h"
 
-enum class Camera_Movement {
+enum class Camera_Movement
+{
     FORWARD,
     BACKWARD,
     LEFT,
@@ -16,12 +17,14 @@ enum class Camera_Movement {
     DOWN
 };
 
-enum class CameraMode {
+enum class CameraMode
+{
     FreeLook,    // 自由視点 シーンの任意の場所を見に行くデバッグ用に残してある
     ThirdPerson, // 注視点のまわりを周回する追従カメラ
 };
 
-namespace CameraDefaults {
+namespace CameraDefaults
+{
 constexpr float YAW = -90.0f;
 constexpr float PITCH = 0.0f;
 // メートル毎秒 人の歩行は 1.4 走りは 4.5 前後（gl::units 参照）
@@ -43,8 +46,9 @@ constexpr float PITCH_LIMIT = 89.0f;
 /**
  * @brief View Matrix を生成するカメラ FreeLook（自由視点）と ThirdPerson（追従）の2モードを持つ
  */
-class Camera {
-  private:
+class Camera
+{
+private:
     glm::vec3 Position;
     // 姿勢はクォータニオンで保持し Front / Right / Up はここから導出する
     glm::quat Orientation;
@@ -74,7 +78,7 @@ class Camera {
     // 現在の視線の仰角をラジアンで返す
     float CurrentPitch() const;
 
-  public:
+public:
     Camera();
 
     /**
@@ -92,7 +96,7 @@ class Camera {
      */
     glm::vec3 GetViewFront() const;
 
-    const float &GetZoomValue() const;
+    const float& GetZoomValue() const;
 
     void ProcessKeyboard(Camera_Movement direction, float deltaTime);
     /**
@@ -111,7 +115,7 @@ class Camera {
      *
      * @param position 追従対象の足元の位置 注視点はここから TARGET_HEIGHT だけ上になる
      */
-    void SetFollowTarget(const glm::vec3 &position);
+    void SetFollowTarget(const glm::vec3& position);
     void ClearFollowTarget();
 
     /// FreeLook と ThirdPerson を切り替える 追従先が無いときは ThirdPerson へ入らない

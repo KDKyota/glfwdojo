@@ -7,9 +7,11 @@
 #include <glm/glm.hpp>
 #include <string>
 
-namespace gl {
+namespace gl
+{
 
-DeferredLightingPass::DeferredLightingPass() : shader_("fragment_quad.vert", "deferred_lighting.frag") {
+DeferredLightingPass::DeferredLightingPass() : shader_("fragment_quad.vert", "deferred_lighting.frag")
+{
     shader_.use();
     shader_.setInt("gPosition", texunit::kGPosition);
     shader_.setInt("gNormal", texunit::kGNormal);
@@ -31,11 +33,12 @@ DeferredLightingPass::DeferredLightingPass() : shader_("fragment_quad.vert", "de
         shader_.setInt("modelDistanceFields[" + std::to_string(i) + "]", texunit::kSdfModelBase + i);
 }
 
-void DeferredLightingPass::Execute(const TargetView &target, const GBuffer &gbuffer, const ShadowCubeTargets &shadows,
-                                   const OcclusionTarget &ssao, const OcclusionTarget &sdfOcclusion, const IblMaps &ibl,
-                                   const SceneGeometry &geometry, const RenderView &view,
-                                   const RenderSettings &settings, GLuint reflectionColor, GLuint reflectionGPosition,
-                                   GLuint reflectionGNormal) {
+void DeferredLightingPass::Execute(const TargetView& target, const GBuffer& gbuffer, const ShadowCubeTargets& shadows,
+                                   const OcclusionTarget& ssao, const OcclusionTarget& sdfOcclusion, const IblMaps& ibl,
+                                   const SceneGeometry& geometry, const RenderView& view,
+                                   const RenderSettings& settings, GLuint reflectionColor, GLuint reflectionGPosition,
+                                   GLuint reflectionGNormal)
+{
     glViewport(0, 0, target.width, target.height);
     glBindFramebuffer(GL_FRAMEBUFFER, target.fbo);
     glClear(GL_COLOR_BUFFER_BIT); // 深度は GBuffer::BlitDepthTo() でコピー済み

@@ -5,10 +5,13 @@
 #include <iostream>
 #include <iterator>
 
-namespace {
+namespace
+{
 
-const char *sourceName(GLenum source) {
-    switch (source) {
+const char* sourceName(GLenum source)
+{
+    switch (source)
+    {
     case GL_DEBUG_SOURCE_API:
         return "API";
     case GL_DEBUG_SOURCE_WINDOW_SYSTEM:
@@ -24,8 +27,10 @@ const char *sourceName(GLenum source) {
     }
 }
 
-const char *typeName(GLenum type) {
-    switch (type) {
+const char* typeName(GLenum type)
+{
+    switch (type)
+    {
     case GL_DEBUG_TYPE_ERROR:
         return "Error";
     case GL_DEBUG_TYPE_DEPRECATED_BEHAVIOR:
@@ -41,8 +46,10 @@ const char *typeName(GLenum type) {
     }
 }
 
-const char *severityName(GLenum severity) {
-    switch (severity) {
+const char* severityName(GLenum severity)
+{
+    switch (severity)
+    {
     case GL_DEBUG_SEVERITY_HIGH:
         return "HIGH";
     case GL_DEBUG_SEVERITY_MEDIUM:
@@ -55,15 +62,17 @@ const char *severityName(GLenum severity) {
 }
 
 // GL から呼ばれるので APIENTRY が要る 中から GL 関数を呼ぶと再帰しうるので出力だけに留める
-void APIENTRY debugCallback(GLenum source, GLenum type, GLuint id, GLenum severity, GLsizei, const GLchar *message,
-                            const void *) {
+void APIENTRY debugCallback(GLenum source, GLenum type, GLuint id, GLenum severity, GLsizei, const GLchar* message,
+                            const void*)
+{
     std::cerr << "[GL " << severityName(severity) << "] " << sourceName(source) << " / " << typeName(type) << " (id "
               << id << ")\n  " << message << std::endl;
 }
 
 } // namespace
 
-void gl::EnableDebugOutput() {
+void gl::EnableDebugOutput()
+{
     if (glDebugMessageCallback == nullptr) // MacOS では4.2以上が使えないのでここが true になる
         return;
     GLint flags = 0;
@@ -84,5 +93,5 @@ void gl::EnableDebugOutput() {
     // NVIDIA が LOW で出す「確保しました」系の報告 性能警告(131218)は残すので個別に指定する
     const GLuint noisyIds[] = {131169, 131185, 131204};
     glDebugMessageControl(GL_DEBUG_SOURCE_API, GL_DEBUG_TYPE_OTHER, GL_DONT_CARE,
-                          static_cast<GLsizei>(sizeof(noisyIds)/sizeof(noisyIds[0])), noisyIds, GL_FALSE);
+                          static_cast<GLsizei>(sizeof(noisyIds) / sizeof(noisyIds[0])), noisyIds, GL_FALSE);
 }

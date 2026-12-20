@@ -2,13 +2,15 @@
 #include "gl/GlHandle.h"
 #include "gl/RenderTarget.h"
 
-namespace gl {
+namespace gl
+{
 
 /**
  * @brief 鏡像カメラで描いた床の映り込みを受け取る FBO
  */
-class ReflectionTarget {
-  public:
+class ReflectionTarget
+{
+public:
     ReflectionTarget(int width, int height);
     GLuint Fbo() const { return fbo_; }
     GLuint DownSampleFbo() const { return downSampleFbo_; }
@@ -17,7 +19,7 @@ class ReflectionTarget {
     int Width() const { return width_; }
     int Height() const { return height_; }
 
-  private:
+private:
     int width_, height_;
     FramebufferHandle fbo_;
     FramebufferHandle downSampleFbo_; // glGenerateMipmap の代わりに反射を平滑化するためのfbo

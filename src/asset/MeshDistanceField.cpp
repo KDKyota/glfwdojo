@@ -3,9 +3,11 @@
 #include "sdf/DistanceFieldBuilder.h"
 #include <vector>
 
-namespace gl {
+namespace gl
+{
 
-BakedDistanceField BakeDistanceField(const Mesh &mesh, int resolution) {
+BakedDistanceField BakeDistanceField(const Mesh& mesh, int resolution)
+{
     const glm::vec3 extent = mesh.BoundsMax() - mesh.BoundsMin();
     const glm::vec3 margin = extent * kBoundsMarginRatio;
 
@@ -19,7 +21,8 @@ BakedDistanceField BakeDistanceField(const Mesh &mesh, int resolution) {
 
     return baked;
 }
-MeshDistanceField UploadMeshDistanceField(const BakedDistanceField &baked) {
+MeshDistanceField UploadMeshDistanceField(const BakedDistanceField& baked)
+{
     MeshDistanceField result;
     result.boundsMin = baked.boundsMin;
     result.boundsMax = baked.boundsMax;

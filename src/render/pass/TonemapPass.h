@@ -4,13 +4,15 @@
 #include "render/SceneGeometry.h"
 #include "render/targets/HdrTarget.h"
 
-namespace gl {
+namespace gl
+{
 
 /**
  * @brief トーンマッピングとガンマ補正をかけてデフォルト FBO へ出力する
  */
-class TonemapPass {
-  public:
+class TonemapPass
+{
+public:
     TonemapPass();
 
     /**
@@ -18,10 +20,9 @@ class TonemapPass {
      *
      * @param bloomBlur BloomPass がぼかした結果
      */
-    void Execute(const HdrTarget &hdr, GLuint bloomBlur, const SceneGeometry &geometry,
-                 const RenderSettings &settings);
+    void Execute(const HdrTarget& hdr, GLuint bloomBlur, const SceneGeometry& geometry, const RenderSettings& settings);
 
-  private:
+private:
     Shader shader_;
     Shader debugDepthShader_;
 };

@@ -5,10 +5,11 @@
 #include "scene/SceneLayout.h"
 
 #include <cstddef>
-#include <variant>
 #include <optional>
+#include <variant>
 
-namespace {
+namespace
+{
 /// @brief initTextureで並列処理する際に必要なリソース情報をまとめた構造体
 struct TextureElement
 {
@@ -19,14 +20,17 @@ struct TextureElement
 };
 } // namespace
 
-namespace gl {
+namespace gl
+{
 
-SceneGeometry::SceneGeometry(TextureCache &cache, exec::static_thread_pool::scheduler scheduler) {
+SceneGeometry::SceneGeometry(TextureCache& cache, exec::static_thread_pool::scheduler scheduler)
+{
     initMesh();
     initTextures(cache, scheduler);
 }
 
-void SceneGeometry::initMesh() {
+void SceneGeometry::initMesh()
+{
     int stride = sizeof(Vertex);
 
     /* cube */
@@ -40,20 +44,20 @@ void SceneGeometry::initMesh() {
     glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, cubeEBO_);
     glBufferData(GL_ELEMENT_ARRAY_BUFFER, sizeof(cubeIndices), cubeIndices.data(), GL_STATIC_DRAW);
     glEnableVertexAttribArray(0);
-    glVertexAttribPointer(0, 3, GL_FLOAT, GL_FALSE, stride, (void *)offsetof(Vertex, position));
+    glVertexAttribPointer(0, 3, GL_FLOAT, GL_FALSE, stride, (void*)offsetof(Vertex, position));
     glEnableVertexAttribArray(1);
-    glVertexAttribPointer(1, 3, GL_FLOAT, GL_FALSE, stride, (void *)offsetof(Vertex, normal));
+    glVertexAttribPointer(1, 3, GL_FLOAT, GL_FALSE, stride, (void*)offsetof(Vertex, normal));
     glEnableVertexAttribArray(2);
-    glVertexAttribPointer(2, 2, GL_FLOAT, GL_FALSE, stride, (void *)offsetof(Vertex, uv));
+    glVertexAttribPointer(2, 2, GL_FLOAT, GL_FALSE, stride, (void*)offsetof(Vertex, uv));
     glEnableVertexAttribArray(3);
-    glVertexAttribPointer(3, 3, GL_FLOAT, GL_FALSE, stride, (void *)offsetof(Vertex, tangent));
+    glVertexAttribPointer(3, 3, GL_FLOAT, GL_FALSE, stride, (void*)offsetof(Vertex, tangent));
     glEnableVertexAttribArray(4);
-    glVertexAttribPointer(4, 3, GL_FLOAT, GL_FALSE, stride, (void *)offsetof(Vertex, bitangent));
+    glVertexAttribPointer(4, 3, GL_FLOAT, GL_FALSE, stride, (void*)offsetof(Vertex, bitangent));
     glBindBuffer(GL_ARRAY_BUFFER, cubeInstanceVBO_);
     glBufferData(GL_ARRAY_BUFFER, layout::cubePositions.size() * sizeof(glm::vec3), layout::cubePositions.data(),
                  GL_STATIC_DRAW);
     glEnableVertexAttribArray(5);
-    glVertexAttribPointer(5, 3, GL_FLOAT, GL_FALSE, sizeof(glm::vec3), (void *)0);
+    glVertexAttribPointer(5, 3, GL_FLOAT, GL_FALSE, sizeof(glm::vec3), (void*)0);
     // location 5 はインスタンスごとに進む
     glVertexAttribDivisor(5, 1);
     glBindBuffer(GL_ARRAY_BUFFER, 0);
@@ -69,11 +73,11 @@ void SceneGeometry::initMesh() {
     glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, planeEBO_);
     glBufferData(GL_ELEMENT_ARRAY_BUFFER, sizeof(planeIndices), planeIndices.data(), GL_STATIC_DRAW);
     glEnableVertexAttribArray(0);
-    glVertexAttribPointer(0, 3, GL_FLOAT, GL_FALSE, stride, (void *)offsetof(Vertex, position));
+    glVertexAttribPointer(0, 3, GL_FLOAT, GL_FALSE, stride, (void*)offsetof(Vertex, position));
     glEnableVertexAttribArray(1);
-    glVertexAttribPointer(1, 3, GL_FLOAT, GL_FALSE, stride, (void *)offsetof(Vertex, normal));
+    glVertexAttribPointer(1, 3, GL_FLOAT, GL_FALSE, stride, (void*)offsetof(Vertex, normal));
     glEnableVertexAttribArray(2);
-    glVertexAttribPointer(2, 2, GL_FLOAT, GL_FALSE, stride, (void *)offsetof(Vertex, uv));
+    glVertexAttribPointer(2, 2, GL_FLOAT, GL_FALSE, stride, (void*)offsetof(Vertex, uv));
     glBindVertexArray(0);
 
     /* 透過窓 */
@@ -87,16 +91,16 @@ void SceneGeometry::initMesh() {
     glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, transparentEBO_);
     glBufferData(GL_ELEMENT_ARRAY_BUFFER, sizeof(transparentIndices), transparentIndices.data(), GL_STATIC_DRAW);
     glEnableVertexAttribArray(0);
-    glVertexAttribPointer(0, 3, GL_FLOAT, GL_FALSE, stride, (void *)offsetof(Vertex, position));
+    glVertexAttribPointer(0, 3, GL_FLOAT, GL_FALSE, stride, (void*)offsetof(Vertex, position));
     glEnableVertexAttribArray(1);
-    glVertexAttribPointer(1, 3, GL_FLOAT, GL_FALSE, stride, (void *)offsetof(Vertex, normal));
+    glVertexAttribPointer(1, 3, GL_FLOAT, GL_FALSE, stride, (void*)offsetof(Vertex, normal));
     glEnableVertexAttribArray(2);
-    glVertexAttribPointer(2, 2, GL_FLOAT, GL_FALSE, stride, (void *)offsetof(Vertex, uv));
+    glVertexAttribPointer(2, 2, GL_FLOAT, GL_FALSE, stride, (void*)offsetof(Vertex, uv));
     glBindBuffer(GL_ARRAY_BUFFER, transparentInstanceVBO_);
     glBufferData(GL_ARRAY_BUFFER, sizeof(glm::vec3) * layout::windowPositions.size(), nullptr, GL_DYNAMIC_DRAW);
 
     glEnableVertexAttribArray(5);
-    glVertexAttribPointer(5, 3, GL_FLOAT, GL_FALSE, sizeof(glm::vec3), (void *)0);
+    glVertexAttribPointer(5, 3, GL_FLOAT, GL_FALSE, sizeof(glm::vec3), (void*)0);
     glVertexAttribDivisor(5, 1);
     glBindBuffer(GL_ARRAY_BUFFER, 0);
     glBindVertexArray(0);
@@ -108,7 +112,7 @@ void SceneGeometry::initMesh() {
     glBindBuffer(GL_ARRAY_BUFFER, skyboxVBO_);
     glBufferData(GL_ARRAY_BUFFER, skyboxVertices.size() * sizeof(glm::vec3), skyboxVertices.data(), GL_STATIC_DRAW);
     glEnableVertexAttribArray(0);
-    glVertexAttribPointer(0, 3, GL_FLOAT, GL_FALSE, sizeof(skyboxVertices[0]), (void *)0);
+    glVertexAttribPointer(0, 3, GL_FLOAT, GL_FALSE, sizeof(skyboxVertices[0]), (void*)0);
     glBindVertexArray(0);
 
     /* 壁 */
@@ -122,15 +126,15 @@ void SceneGeometry::initMesh() {
     glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, wallEBO_);
     glBufferData(GL_ELEMENT_ARRAY_BUFFER, sizeof(wallIndices), wallIndices.data(), GL_STATIC_DRAW);
     glEnableVertexAttribArray(0);
-    glVertexAttribPointer(0, 3, GL_FLOAT, GL_FALSE, stride, (void *)offsetof(Vertex, position));
+    glVertexAttribPointer(0, 3, GL_FLOAT, GL_FALSE, stride, (void*)offsetof(Vertex, position));
     glEnableVertexAttribArray(1);
-    glVertexAttribPointer(1, 3, GL_FLOAT, GL_FALSE, stride, (void *)offsetof(Vertex, normal));
+    glVertexAttribPointer(1, 3, GL_FLOAT, GL_FALSE, stride, (void*)offsetof(Vertex, normal));
     glEnableVertexAttribArray(2);
-    glVertexAttribPointer(2, 2, GL_FLOAT, GL_FALSE, stride, (void *)offsetof(Vertex, uv));
+    glVertexAttribPointer(2, 2, GL_FLOAT, GL_FALSE, stride, (void*)offsetof(Vertex, uv));
     glEnableVertexAttribArray(3);
-    glVertexAttribPointer(3, 3, GL_FLOAT, GL_FALSE, stride, (void *)offsetof(Vertex, tangent));
+    glVertexAttribPointer(3, 3, GL_FLOAT, GL_FALSE, stride, (void*)offsetof(Vertex, tangent));
     glEnableVertexAttribArray(4);
-    glVertexAttribPointer(4, 3, GL_FLOAT, GL_FALSE, stride, (void *)offsetof(Vertex, bitangent));
+    glVertexAttribPointer(4, 3, GL_FLOAT, GL_FALSE, stride, (void*)offsetof(Vertex, bitangent));
     glBindVertexArray(0);
 
     /* screen quad */
@@ -140,17 +144,15 @@ void SceneGeometry::initMesh() {
     glBindBuffer(GL_ARRAY_BUFFER, quadVBO_);
     glBufferData(GL_ARRAY_BUFFER, sizeof(quadVertices), quadVertices, GL_STATIC_DRAW);
     glEnableVertexAttribArray(0);
-    glVertexAttribPointer(0, 2, GL_FLOAT, GL_FALSE, 4 * sizeof(float), (void *)0);
+    glVertexAttribPointer(0, 2, GL_FLOAT, GL_FALSE, 4 * sizeof(float), (void*)0);
     glEnableVertexAttribArray(1);
-    glVertexAttribPointer(1, 2, GL_FLOAT, GL_FALSE, 4 * sizeof(float), (void *)(2 * sizeof(float)));
+    glVertexAttribPointer(1, 2, GL_FLOAT, GL_FALSE, 4 * sizeof(float), (void*)(2 * sizeof(float)));
     glBindVertexArray(0);
 }
 
-
-
-void SceneGeometry::initTextures(TextureCache &cache, exec::static_thread_pool::scheduler scheduler) {
-    std::vector<TextureElement> textureList = 
-    {
+void SceneGeometry::initTextures(TextureCache& cache, exec::static_thread_pool::scheduler scheduler)
+{
+    std::vector<TextureElement> textureList = {
         {"resources/textures/bricks2.jpg", true, ColorSpace::SRGB, &cubeTexture_},
         {"resources/textures/bricks2_normal.jpg", true, ColorSpace::Linear, &cubeNormalMap_},
         {"resources/textures/bricks2_disp.jpg", true, ColorSpace::Linear, &cubeHeightMap_},
@@ -162,6 +164,7 @@ void SceneGeometry::initTextures(TextureCache &cache, exec::static_thread_pool::
     };
 
     // 並列処理で順番にデコードする
+    // clang-format off
     auto [decodedResult] = stdexec::sync_wait(stdexec::schedule(scheduler)
         | stdexec::then([&] {
             std::vector<std::optional<DecodedImage>> decoded(textureList.size());
@@ -171,11 +174,12 @@ void SceneGeometry::initTextures(TextureCache &cache, exec::static_thread_pool::
             decoded[i] = DecodedImage::FromFile(textureList[i].path, textureList[i].flip, textureList[i].colorSpace);
         })
     ).value();
+    // clang-format on
 
-    for (int i = 0; i < textureList.size(); ++i) 
+    for (int i = 0; i < textureList.size(); ++i)
     {
         *textureList[i].taregetMenber = cache.getDecodedImage(decodedResult[i].value());
-    } 
+    }
 
     /* cubeTexture_ = cache.get("resources/textures/bricks2.jpg", true, ColorSpace::SRGB);
     cubeNormalMap_ = cache.get("resources/textures/bricks2_normal.jpg", true, ColorSpace::Linear);
@@ -187,7 +191,8 @@ void SceneGeometry::initTextures(TextureCache &cache, exec::static_thread_pool::
     brickwallNormalTexture_ = cache.get("resources/textures/brickwall_normal.jpg", true, ColorSpace::Linear); */
 }
 
-void SceneGeometry::DrawCubes(Shader &shader) const {
+void SceneGeometry::DrawCubes(Shader& shader) const
+{
     cubeTexture_->bind(texunit::kDiffuseMap);
     cubeNormalMap_->bind(texunit::kNormalMap);
     cubeHeightMap_->bind(texunit::kHeightMap);
@@ -196,14 +201,16 @@ void SceneGeometry::DrawCubes(Shader &shader) const {
     glDrawElementsInstanced(GL_TRIANGLES, cubeIndices.size(), GL_UNSIGNED_INT, 0, layout::cubePositions.size());
 }
 
-void SceneGeometry::DrawFloor(Shader &shader) const {
+void SceneGeometry::DrawFloor(Shader& shader) const
+{
     floorTexture_->bind(texunit::kDiffuseMap);
     glBindVertexArray(planeVAO_);
     shader.setMat4("model", glm::mat4(1.0f));
     glDrawElements(GL_TRIANGLES, planeIndices.size(), GL_UNSIGNED_INT, 0);
 }
 
-void SceneGeometry::DrawWalls(Shader &shader) const {
+void SceneGeometry::DrawWalls(Shader& shader) const
+{
     brickwallTexture_->bind(texunit::kDiffuseMap);
     brickwallNormalTexture_->bind(texunit::kNormalMap);
 
@@ -212,7 +219,8 @@ void SceneGeometry::DrawWalls(Shader &shader) const {
     glDrawElements(GL_TRIANGLES, wallIndices.size(), GL_UNSIGNED_INT, 0);
 }
 
-void SceneGeometry::DrawWindows(Shader &shader, std::size_t instanceCount) const {
+void SceneGeometry::DrawWindows(Shader& shader, std::size_t instanceCount) const
+{
     shader.setMat4("model", glm::mat4(1.0f));
     shader.setMat3("normalMatrix", glm::mat3(1.0f));
 
@@ -222,23 +230,27 @@ void SceneGeometry::DrawWindows(Shader &shader, std::size_t instanceCount) const
                             static_cast<GLsizei>(instanceCount));
 }
 
-void SceneGeometry::DrawCubeMesh() const {
+void SceneGeometry::DrawCubeMesh() const
+{
     glBindVertexArray(cubeVAO_);
     glDrawElements(GL_TRIANGLES, cubeIndices.size(), GL_UNSIGNED_INT, 0);
 }
 
-void SceneGeometry::DrawSkyboxMesh() const {
+void SceneGeometry::DrawSkyboxMesh() const
+{
     glBindVertexArray(skyboxVAO_);
     glDrawArrays(GL_TRIANGLES, 0, 36);
     glBindVertexArray(0);
 }
 
-void SceneGeometry::DrawScreenQuad() const {
+void SceneGeometry::DrawScreenQuad() const
+{
     glBindVertexArray(quadVAO_);
     glDrawArrays(GL_TRIANGLES, 0, 6);
 }
 
-void SceneGeometry::UploadWindowInstances(const std::vector<glm::vec3> &positions) const {
+void SceneGeometry::UploadWindowInstances(const std::vector<glm::vec3>& positions) const
+{
     glBindBuffer(GL_ARRAY_BUFFER, transparentInstanceVBO_);
     glBufferSubData(GL_ARRAY_BUFFER, 0, sizeof(glm::vec3) * positions.size(), positions.data());
     glBindBuffer(GL_ARRAY_BUFFER, 0);

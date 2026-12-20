@@ -7,32 +7,34 @@
 namespace
 {
 
-    constexpr float kPi = 3.14159265358979323846f;
-    constexpr float kInputEpsilon = 1e-4f; // 0 より大きいけど十分に小さい数
-    constexpr float kStickDist = gl::units::stairRiser;
+constexpr float kPi = 3.14159265358979323846f;
+constexpr float kInputEpsilon = 1e-4f; // 0 より大きいけど十分に小さい数
+constexpr float kStickDist = gl::units::stairRiser;
 
-    /// 角度を -π〜π の範囲へ正規化する
-    float wrapAngle(float radians)
-    {
-        while (radians > kPi)
-            radians -= 2.0f * kPi;
-        while (radians < -kPi)
-            radians += 2.0f * kPi;
-        return radians;
-    }
+/// 角度を -π〜π の範囲へ正規化する
+float wrapAngle(float radians)
+{
+    while (radians > kPi)
+        radians -= 2.0f * kPi;
+    while (radians < -kPi)
+        radians += 2.0f * kPi;
+    return radians;
+}
 
-    CharacterMotionState determineMotionState(bool hasMoveInput, bool hasRunInput)
-    {
-        if (!hasMoveInput)
-            return CharacterMotionState::Idle;
-        if (hasRunInput)
-            return CharacterMotionState::Run;
+CharacterMotionState determineMotionState(bool hasMoveInput, bool hasRunInput)
+{
+    if (!hasMoveInput)
+        return CharacterMotionState::Idle;
+    if (hasRunInput)
+        return CharacterMotionState::Run;
 
-        return CharacterMotionState::Walk;
-    }
+    return CharacterMotionState::Walk;
+}
 } // namespace
 
-Character::Character(const glm::vec3 &position, float height) : position_(position), height_(height), spawnPos_(position + glm::vec3(0.0f, CharacterDefaults::RESPAWN_HEIGHT, 0.0f))
+Character::Character(const glm::vec3& position, float height)
+    : position_(position), height_(height),
+      spawnPos_(position + glm::vec3(0.0f, CharacterDefaults::RESPAWN_HEIGHT, 0.0f))
 {
 }
 
@@ -45,8 +47,8 @@ void Character::Respawn()
     yaw_ = 0.0f;
 }
 
-void Character::Move(const glm::vec3 &cameraFront, bool hasRunInput, bool hasJumpInput, const glm::vec2 &input, float deltaTime,
-                     const gl::CollisionWorld &world)
+void Character::Move(const glm::vec3& cameraFront, bool hasRunInput, bool hasJumpInput, const glm::vec2& input,
+                     float deltaTime, const gl::CollisionWorld& world)
 {
 
     /* ---- 奈落に落ちていたらスポーン地点へ戻し 移動入力の有無を確かめる ---- */
@@ -78,9 +80,12 @@ void Character::Move(const glm::vec3 &cameraFront, bool hasRunInput, bool hasJum
 
     float newHeight = position_.y + verticalVelocity_ * deltaTime; // 移動後の足元の高さ
 
-    /* ---- 接地判定 めり込みか吸着なら接地とみなして足を地面に合わせる ここでの MotionState() はまだ前フレームの状態 ---- */
+    /* ---- 接地判定 めり込みか吸着なら接地とみなして足を地面に合わせる ここでの MotionState() はまだ前フレームの状態
+     * ---- */
     // 前フレームのステートを取得して接地しているか
-    const bool isPrevFrameOnGround = (MotionState() == CharacterMotionState::Idle || MotionState() == CharacterMotionState::Walk || MotionState() == CharacterMotionState::Run || MotionState() == CharacterMotionState::Slide);
+    const bool isPrevFrameOnGround =
+        (MotionState() == CharacterMotionState::Idle || MotionState() == CharacterMotionState::Walk ||
+         MotionState() == CharacterMotionState::Run || MotionState() == CharacterMotionState::Slide);
     // 上向きに動いていない
     const bool isNotMoveToUp = verticalVelocity_ <= 0;
     // 地面に吸着していい条件
@@ -116,9 +121,10 @@ void Character::Move(const glm::vec3 &cameraFront, bool hasRunInput, bool hasJum
         steepThreshold = CharacterDefaults::EXIT_SLIDE;
     else
         steepThreshold = CharacterDefaults::CLIMB_MAX_DEGREE;
-    bool isOnWalkableGround = isOnGround && !world.IsSteepGround(ground->normal, steepThreshold); // 地面にいるけど急斜面ではない
-    bool isOnSteepGround = isOnGround && world.IsSteepGround(ground->normal, steepThreshold);     // 地面にいて急斜面
-    if (isOnSteepGround) 
+    bool isOnWalkableGround =
+        isOnGround && !world.IsSteepGround(ground->normal, steepThreshold); // 地面にいるけど急斜面ではない
+    bool isOnSteepGround = isOnGround && world.IsSteepGround(ground->normal, steepThreshold); // 地面にいて急斜面
+    if (isOnSteepGround)
     {
         steepCountTime_ += deltaTime;
     }
@@ -131,8 +137,11 @@ void Character::Move(const glm::vec3 &cameraFront, bool hasRunInput, bool hasJum
     float downGravity = 0.f;
     if (isOnSteepGround) // 急斜面にいる
     {
-        glm::vec3 downDirection = glm::normalize(glm::vec3(ground->normal.x, 0.f, ground->normal.z));       // 斜面を下る水平方向ベクトル
-        downGravity = gl::units::gravity * glm::length(glm::vec3(ground->normal.x, 0.f, ground->normal.z)); // 斜面を滑り落ちるときの重力の大きさ
+        glm::vec3 downDirection =
+            glm::normalize(glm::vec3(ground->normal.x, 0.f, ground->normal.z)); // 斜面を下る水平方向ベクトル
+        downGravity =
+            gl::units::gravity *
+            glm::length(glm::vec3(ground->normal.x, 0.f, ground->normal.z)); // 斜面を滑り落ちるときの重力の大きさ
         steepVelocity_ += downGravity * deltaTime;
         steepMove = downDirection * steepVelocity_ * deltaTime; // 急斜面を滑った移動量
     }
@@ -153,7 +162,10 @@ void Character::Move(const glm::vec3 &cameraFront, bool hasRunInput, bool hasJum
         {
             SetMotionState(CharacterMotionState::Fall);
         }
-        else if (isOnSteepGround && steepCountTime_ >= CharacterDefaults::SLIDE_ENTER_DELAY) // 滑り始めるタイミングを少し遅らせることで連続した状態の切り替えを防ぐ
+        else if (isOnSteepGround &&
+                 steepCountTime_ >=
+                     CharacterDefaults::
+                         SLIDE_ENTER_DELAY) // 滑り始めるタイミングを少し遅らせることで連続した状態の切り替えを防ぐ
         {
             SetMotionState(CharacterMotionState::Slide);
         }
@@ -256,7 +268,7 @@ void Character::Move(const glm::vec3 &cameraFront, bool hasRunInput, bool hasJum
         turnTowards(direction, deltaTime);
 }
 
-void Character::turnTowards(const glm::vec3 &direction, float deltaTime)
+void Character::turnTowards(const glm::vec3& direction, float deltaTime)
 {
     const float targetYaw = std::atan2(direction.x, direction.z);
     // 注意: ここで差を折り返さないと 180 度付近で逆回りする

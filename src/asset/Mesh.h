@@ -1,14 +1,15 @@
 #pragma once
-#include "render/GeometryData.h"
 #include "gl/GlHandle.h"
+#include "render/GeometryData.h"
 #include "render/PbrMaterial.h"
 #include <vector>
 
 /**
  * @brief 1つの VAO/VBO/EBO と PbrMaterial を持つ 描画可能な最小単位
  */
-class Mesh {
-  private:
+class Mesh
+{
+private:
     gl::VertexArrayHandle VAO_;
     gl::BufferHandle VBO_, EBO_;
     std::vector<gl::Vertex> vertices_;
@@ -22,7 +23,7 @@ class Mesh {
     /// 頂点からバインドポーズの AABB を求める
     void computeBounds();
 
-  public:
+public:
     /**
      * @brief 頂点・インデックス・マテリアルから Mesh を構築する
      *
@@ -34,20 +35,20 @@ class Mesh {
     Mesh(std::vector<gl::Vertex> vertices, std::vector<unsigned int> indices, gl::PbrMaterial material, bool isSkinned);
 
     bool IsSkinned() const { return isSkinned_; }
-    const glm::vec3 &BoundsMin() const { return boundsMin_; }
-    const glm::vec3 &BoundsMax() const { return boundsMax_; }
+    const glm::vec3& BoundsMin() const { return boundsMin_; }
+    const glm::vec3& BoundsMax() const { return boundsMax_; }
     // GPU へ送った後も CPU 側に保持している頂点とインデックス
-    const std::vector<gl::Vertex> &Vertices() const { return vertices_; }
-    const std::vector<unsigned int> &Indices() const { return indices_; }
+    const std::vector<gl::Vertex>& Vertices() const { return vertices_; }
+    const std::vector<unsigned int>& Indices() const { return indices_; }
 
     // GlHandle がコピー禁止・ムーブ可なので Mesh もそれに従う（std::vector<Mesh> で必要）
-    Mesh(Mesh &&) noexcept = default;
-    Mesh &operator=(Mesh &&) noexcept = default;
+    Mesh(Mesh&&) noexcept = default;
+    Mesh& operator=(Mesh&&) noexcept = default;
 
     /**
      * @brief マテリアルを適用して描画する
      *
      * @param shader 描画に使うシェーダープログラム
      */
-    void Draw(gl::Shader &shader) const;
+    void Draw(gl::Shader& shader) const;
 };

@@ -3,13 +3,15 @@
 #include "gl/Shader.h"
 #include "scene/Character.h"
 
-namespace gl {
+namespace gl
+{
 
 /**
  * @brief 衝突判定の円柱をワイヤーフレームで重ねて描く
  */
-class CollisionDebugDraw {
-  public:
+class CollisionDebugDraw
+{
+public:
     CollisionDebugDraw();
 
     /**
@@ -17,9 +19,9 @@ class CollisionDebugDraw {
      *
      * @param character 描画対象 nullptr なら何も描かない
      */
-    void Draw(const Character *character);
+    void Draw(const Character* character);
 
-  private:
+private:
     Shader shader_;
     VertexArrayHandle cylinderVAO_;
     BufferHandle cylinderVBO_;

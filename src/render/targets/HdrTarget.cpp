@@ -2,9 +2,11 @@
 
 #include "gl/RenderTarget.h"
 
-namespace gl {
+namespace gl
+{
 
-HdrTarget::HdrTarget(int width, int height) : width_(width), height_(height) {
+HdrTarget::HdrTarget(int width, int height) : width_(width), height_(height)
+{
     fbo_.create();
     glBindFramebuffer(GL_FRAMEBUFFER, fbo_);
     // RGB16F はカラーレンダリング可能が保証されない

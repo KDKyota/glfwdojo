@@ -4,9 +4,11 @@
 #include "render/ShadowConstants.h"
 #include "render/TextureUnits.h"
 
-namespace gl {
+namespace gl
+{
 
-ShadowCubeTargets::ShadowCubeTargets() {
+ShadowCubeTargets::ShadowCubeTargets()
+{
     const int lightCount = static_cast<int>(layout::kPointLightCount);
     // 各テクセルに入るのは色ではなく 光源からの正規化距離 [0,1]
     CreateCubemapArray(depthCubemapArray_, GL_DEPTH_COMPONENT16, GL_DEPTH_COMPONENT, GL_FLOAT, shadow::kMapWidth,
@@ -25,12 +27,14 @@ ShadowCubeTargets::ShadowCubeTargets() {
     glBindFramebuffer(GL_FRAMEBUFFER, 0);
 }
 
-void ShadowCubeTargets::BindDepthMaps() const {
+void ShadowCubeTargets::BindDepthMaps() const
+{
     glActiveTexture(GL_TEXTURE0 + texunit::kShadowMap);
     glBindTexture(GL_TEXTURE_CUBE_MAP_ARRAY, depthCubemapArray_);
 }
 
-void ShadowCubeTargets::BindColorMaps() const {
+void ShadowCubeTargets::BindColorMaps() const
+{
     glActiveTexture(GL_TEXTURE0 + texunit::kShadowColor);
     glBindTexture(GL_TEXTURE_CUBE_MAP_ARRAY, shadowColorCubemapArray_);
 }

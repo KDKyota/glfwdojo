@@ -8,12 +8,14 @@
 #include <string>
 #include <vector>
 
-namespace gl {
+namespace gl
+{
 
 ShadowPass::ShadowPass()
     : depthShader_("point_shadow_depth.vert", "point_shadow_depth.geom", "point_shadow_depth.frag"),
       // vert / geom は深度パスと共用し frag だけ差し替える
-      colorShader_("point_shadow_depth.vert", "point_shadow_depth.geom", "point_shadow_color.frag") {
+      colorShader_("point_shadow_depth.vert", "point_shadow_depth.geom", "point_shadow_color.frag")
+{
     depthShader_.use();
     depthShader_.setInt("diffuseMap", texunit::kDiffuseMap);
     colorShader_.use();
@@ -21,8 +23,9 @@ ShadowPass::ShadowPass()
 }
 
 // 深度とガラスの透過色を同じ FBO へ glDrawBuffer で書き込み先を切り替えて作る
-void ShadowPass::Execute(const ShadowCubeTargets &targets, const SceneGeometry &geometry, const SceneModels &models,
-                         std::size_t windowCount, bool staticCasters, const SceneTerrain &terrain) {
+void ShadowPass::Execute(const ShadowCubeTargets& targets, const SceneGeometry& geometry, const SceneModels& models,
+                         std::size_t windowCount, bool staticCasters, const SceneTerrain& terrain)
+{
     glViewport(0, 0, shadow::kMapWidth, shadow::kMapHeight);
     glEnable(GL_DEPTH_TEST);
     glBindFramebuffer(GL_FRAMEBUFFER, targets.Fbo());
@@ -30,12 +33,13 @@ void ShadowPass::Execute(const ShadowCubeTargets &targets, const SceneGeometry &
     glDrawBuffer(GL_COLOR_ATTACHMENT0);
     glClearColor(1.0f, 1.0f, 1.0f, 1.0f); // ガラスを通らない方向 = 減衰なし
     glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
-    for (std::size_t j = 0; j < layout::kPointLightCount; ++j) {
+    for (std::size_t j = 0; j < layout::kPointLightCount; ++j)
+    {
         const int lightIndex = static_cast<int>(j);
         glm::vec3 lightPos = layout::pointLights[j].position;
-        glm::mat4 shadowProj = glm::perspective(glm::radians(90.0f),
-                                                (float)shadow::kMapWidth / (float)shadow::kMapHeight,
-                                                shadow::kNearPlane, shadow::kFarPlane);
+        glm::mat4 shadowProj =
+            glm::perspective(glm::radians(90.0f), (float)shadow::kMapWidth / (float)shadow::kMapHeight,
+                             shadow::kNearPlane, shadow::kFarPlane);
         std::vector<glm::mat4> shadowTransforms;
         shadowTransforms.push_back(shadowProj *
                                    glm::lookAt(lightPos, lightPos + glm::vec3(1, 0, 0), glm::vec3(0, -1, 0)));
@@ -60,14 +64,16 @@ void ShadowPass::Execute(const ShadowCubeTargets &targets, const SceneGeometry &
         depthShader_.setFloat("farPlane", shadow::kFarPlane);
         depthShader_.setVec3("lightPos", lightPos);
         depthShader_.setBool("useAlphaTest", false);
-        if (staticCasters) { // 静的形状の影は SDF が担当する
+        if (staticCasters)
+        { // 静的形状の影は SDF が担当する
             geometry.DrawFloor(depthShader_);
             geometry.DrawCubes(depthShader_);
             geometry.DrawWalls(depthShader_);
         }
         models.Draw(depthShader_);
-        //terrain.Draw(depthShader_);
-        terrain.DrawIntersectWithSphere(depthShader_, layout::pointLights[j].position, layout::pointLights[j].attenuationRadius);
+        // terrain.Draw(depthShader_);
+        terrain.DrawIntersectWithSphere(depthShader_, layout::pointLights[j].position,
+                                        layout::pointLights[j].attenuationRadius);
 
         depthShader_.setBool("useAlphaTest", true);
         geometry.DrawWindows(depthShader_, windowCount);

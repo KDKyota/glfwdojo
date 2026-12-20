@@ -2,10 +2,11 @@
 #include "app/Callbacks.h"
 #include "debug/GlDebug.h"
 #include "gl/GLPlatform.h"
-#include <stdexcept>
 #include <iostream>
+#include <stdexcept>
 
-Window::Window(int width, int height, const std::string &title) : width_(width), height_(height) {
+Window::Window(int width, int height, const std::string& title) : width_(width), height_(height)
+{
     if (!glfwInit())
         throw std::runtime_error("Failed to initialize GLFW");
 
@@ -14,8 +15,7 @@ Window::Window(int width, int height, const std::string &title) : width_(width),
     glfwWindowHint(GLFW_CONTEXT_VERSION_MAJOR, gl::platform::kContextMajorVersion);
     glfwWindowHint(GLFW_CONTEXT_VERSION_MINOR, gl::platform::kContextMinorVersion);
     glfwWindowHint(GLFW_OPENGL_PROFILE, GLFW_OPENGL_CORE_PROFILE);
-    glfwWindowHint(GLFW_OPENGL_FORWARD_COMPAT,
-                   gl::platform::kRequiresForwardCompatContext ? GLFW_TRUE : GLFW_FALSE);
+    glfwWindowHint(GLFW_OPENGL_FORWARD_COMPAT, gl::platform::kRequiresForwardCompatContext ? GLFW_TRUE : GLFW_FALSE);
     // 同期デバッグ出力は計測値を歪めるので GPU 時間を測る Release では要求しない
 #ifndef NDEBUG
     // これが無いとドライバによってはデバッグメッセージが一部しか飛んでこない
@@ -24,9 +24,9 @@ Window::Window(int width, int height, const std::string &title) : width_(width),
     // Scene の各ターゲットはウィンドウのサイズで作っているので デフォルトフレームバッファも同じサイズに揃える
     glfwWindowHint(GLFW_SCALE_FRAMEBUFFER, GLFW_FALSE);
 
-    GLFWmonitor *monitor = glfwGetPrimaryMonitor(); // 今回は利用しない
+    GLFWmonitor* monitor = glfwGetPrimaryMonitor(); // 今回は利用しない
     // フルスクリーンのためのモニターの解像度を取得
-    const GLFWvidmode *mode = glfwGetVideoMode(monitor); // 今回は利用しない
+    const GLFWvidmode* mode = glfwGetVideoMode(monitor); // 今回は利用しない
 
     // スマートポインタの変数handle_にglfwCreateWindowの返り値を右辺値として代入するイメージ
     handle_.reset(glfwCreateWindow(width, height, title.c_str(), nullptr, nullptr));
@@ -57,11 +57,10 @@ Window::Window(int width, int height, const std::string &title) : width_(width),
     // GL_SRGB なら GL_FRAMEBUFFER_SRGB による自動ガンマ補正が効く環境ということ
     {
         GLint encoding = 0;
-        glGetFramebufferAttachmentParameteriv(GL_FRAMEBUFFER, GL_BACK_LEFT,
-                                              GL_FRAMEBUFFER_ATTACHMENT_COLOR_ENCODING, &encoding);
-        std::cout << "default framebuffer color encoding = 0x" << std::hex << encoding
-                  << std::dec << (encoding == 0x8C40 ? "  (GL_SRGB)" : "  (GL_LINEAR)")
-                  << std::endl;
+        glGetFramebufferAttachmentParameteriv(GL_FRAMEBUFFER, GL_BACK_LEFT, GL_FRAMEBUFFER_ATTACHMENT_COLOR_ENCODING,
+                                              &encoding);
+        std::cout << "default framebuffer color encoding = 0x" << std::hex << encoding << std::dec
+                  << (encoding == 0x8C40 ? "  (GL_SRGB)" : "  (GL_LINEAR)") << std::endl;
     }
     glfwSetFramebufferSizeCallback(handle_.get(), framebuffer_size_callback);
     glfwSetCursorPosCallback(handle_.get(), mouse_callback);
@@ -70,41 +69,47 @@ Window::Window(int width, int height, const std::string &title) : width_(width),
     glfwSetWindowFocusCallback(handle_.get(), window_focus_callback);
 }
 
-Window::~Window() {
+Window::~Window()
+{
     handle_.reset();
     glfwTerminate();
 }
 
-bool Window::ShouldClose() const {
+bool Window::ShouldClose() const
+{
     return glfwWindowShouldClose(handle_.get());
 }
 
-void Window::SwapBuffers() {
+void Window::SwapBuffers()
+{
     glfwSwapBuffers(handle_.get());
 }
 
-void Window::PollEvents() {
+void Window::PollEvents()
+{
     glfwPollEvents();
 }
 
-GLFWwindow *Window::Get() const {
+GLFWwindow* Window::Get() const
+{
     return handle_.get();
 }
 
-int Window::GetWidth() const {
+int Window::GetWidth() const
+{
     return width_;
 }
 
-int Window::GetHeight() const {
+int Window::GetHeight() const
+{
     return height_;
 }
 
-void Window::SetCursorCaptured(bool captured) {
-    glfwSetInputMode(handle_.get(), GLFW_CURSOR,
-                     captured ? GLFW_CURSOR_DISABLED : GLFW_CURSOR_NORMAL);
+void Window::SetCursorCaptured(bool captured)
+{
+    glfwSetInputMode(handle_.get(), GLFW_CURSOR, captured ? GLFW_CURSOR_DISABLED : GLFW_CURSOR_NORMAL);
 
     // カーソル捕捉中しか指定できない
     if (glfwRawMouseMotionSupported())
-        glfwSetInputMode(handle_.get(), GLFW_RAW_MOUSE_MOTION,
-                         captured ? GLFW_TRUE : GLFW_FALSE);
+        glfwSetInputMode(handle_.get(), GLFW_RAW_MOUSE_MOTION, captured ? GLFW_TRUE : GLFW_FALSE);
 }

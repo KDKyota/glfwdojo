@@ -1,17 +1,22 @@
 #include "TerrainMesh.h"
 #include <stdexcept>
 
-namespace gl {
+namespace gl
+{
 
-TerrainMeshData BuildTerrainMesh(HeightField &field, const glm::vec3 &extent, uint32_t cellCountX, uint32_t cellCountZ,
-                                 float uvTileSize) {
-    if (cellCountX == 0 || cellCountZ == 0) {
+TerrainMeshData BuildTerrainMesh(HeightField& field, const glm::vec3& extent, uint32_t cellCountX, uint32_t cellCountZ,
+                                 float uvTileSize)
+{
+    if (cellCountX == 0 || cellCountZ == 0)
+    {
         throw std::invalid_argument("cellCountX and cellCountZ must be greater than 0");
     }
     TerrainMeshData data{};
     data.vertices.reserve((cellCountX + 1) * (cellCountZ + 1));
-    for (unsigned int i = 0; i <= cellCountZ; ++i) {
-        for (unsigned int j = 0; j <= cellCountX; ++j) {
+    for (unsigned int i = 0; i <= cellCountZ; ++i)
+    {
+        for (unsigned int j = 0; j <= cellCountX; ++j)
+        {
             glm::vec3 pos{};
             // ワールド座標の x, z を計算してから、その値を y の計算に利用する
             pos.x = field.GetOrigin().x + extent.x * static_cast<float>(j) / static_cast<float>(cellCountX);
@@ -25,8 +30,10 @@ TerrainMeshData BuildTerrainMesh(HeightField &field, const glm::vec3 &extent, ui
     }
 
     data.indices.reserve(cellCountX * cellCountZ * 6);
-    for (unsigned int i = 0; i < cellCountZ; ++i) {
-        for (unsigned int j = 0; j < cellCountX; ++j) {
+    for (unsigned int i = 0; i < cellCountZ; ++i)
+    {
+        for (unsigned int j = 0; j < cellCountX; ++j)
+        {
             unsigned int topLeft = i * (cellCountX + 1) + j;
             unsigned int topRight = topLeft + 1;
             unsigned int bottomLeft = topLeft + (cellCountX + 1);

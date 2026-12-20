@@ -7,10 +7,12 @@
 #include <cstdint>
 #include <vector>
 
-namespace gl {
+namespace gl
+{
 
 /// GPU での処理時間を計測するパス
-enum class GpuPass {
+enum class GpuPass
+{
     Shadow,
     Reflection,
     Geometry,
@@ -30,8 +32,9 @@ enum class GpuPass {
  * 結果は数フレーム前のクエリから回収する
  * 同じフレームで読むと GPU の完了待ちで CPU が止まり計測対象そのものを遅くしてしまう
  */
-class GpuProfiler {
-  public:
+class GpuProfiler
+{
+public:
     static constexpr std::size_t kPassCount = static_cast<std::size_t>(GpuPass::Count);
 
     /// クエリオブジェクトを生成する GL コンテキストの作成後に呼ぶ
@@ -47,8 +50,8 @@ class GpuProfiler {
      * @param pass 結果を記録するパス
      * @param body 計測対象の処理 この中で Measure を呼んではいけない
      */
-    template <typename F> 
-    void Measure(GpuPass pass, F &&body) {
+    template <typename F> void Measure(GpuPass pass, F&& body)
+    {
         begin(pass);
         body();
         end();
@@ -62,9 +65,9 @@ class GpuProfiler {
     /// 記録した全フレームのパスごとの平均 中央値 最大 最小を標準出力へ書く
     void PrintSummary() const;
 
-    static const char *Name(GpuPass pass);
+    static const char* Name(GpuPass pass);
 
-  private:
+private:
     // 数フレーム前を読めば GPU は確実に処理を終えている
     static constexpr int kFrameLag = 3;
     // 生の値はフレームごとに大きく揺れるので指数移動平均で均す

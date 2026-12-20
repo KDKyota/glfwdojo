@@ -4,11 +4,14 @@
 #include "render/TextureUnits.h"
 #include <glm/gtc/type_ptr.hpp>
 
-namespace gl {
-namespace {
+namespace gl
+{
+namespace
+{
 
 /// 床に対する反射の変換行列
-glm::mat4 MakeMirrorMatrix(float planeY) {
+glm::mat4 MakeMirrorMatrix(float planeY)
+{
     glm::mat4 mirror(1.0f);
     mirror[1][1] = -1.0f;         // 行列反転させる
     mirror[3][1] = 2.0f * planeY; // y = planeY で折り返すための平行移動
@@ -29,9 +32,9 @@ const glm::vec4 kFloorClipPlane(0.0f, 1.0f, 0.0f, -(units::floorY + kFloorClipBi
 } // namespace
 
 ReflectionPass::ReflectionPass()
-    : skyboxShader_("skybox.vert", "skybox.frag"),
-      floorMaskShader_("fragment_quad.vert", "reflection_floor_mask.frag") ,
-      downSampleShader_("fragment_quad.vert", "reflection_downsample.frag"){
+    : skyboxShader_("skybox.vert", "skybox.frag"), floorMaskShader_("fragment_quad.vert", "reflection_floor_mask.frag"),
+      downSampleShader_("fragment_quad.vert", "reflection_downsample.frag")
+{
     skyboxShader_.use();
     skyboxShader_.setInt("skybox", 0);
     floorMaskShader_.use();
@@ -39,16 +42,17 @@ ReflectionPass::ReflectionPass()
     floorMaskShader_.setInt("gNormal", texunit::kGNormal);
     floorMaskShader_.setFloat("floorY", units::floorY);
     downSampleShader_.use();
-    downSampleShader_.setInt("reductionSrcTex", 0);    
+    downSampleShader_.setInt("reductionSrcTex", 0);
 }
 
-void ReflectionPass::Execute(const ReflectionTarget &target, const GBuffer &reflectionGBuffer,
-                             GeometryPass &geometryPass, DeferredLightingPass &lightingPass, ForwardPass &forwardPass,
-                             const SceneGeometry &geometry, const SceneModels &models, const ShadowCubeTargets &shadows,
-                             const OcclusionTarget &ssao, const OcclusionTarget &sdfOcclusion, const IblMaps &ibl,
-                             const Camera &camera, const RenderSettings &settings, GLuint matricesUbo,
-                             float heightScale, std::size_t windowCount, const SceneTerrain &terrain,
-                             const GBuffer &mainGBuffer) {
+void ReflectionPass::Execute(const ReflectionTarget& target, const GBuffer& reflectionGBuffer,
+                             GeometryPass& geometryPass, DeferredLightingPass& lightingPass, ForwardPass& forwardPass,
+                             const SceneGeometry& geometry, const SceneModels& models, const ShadowCubeTargets& shadows,
+                             const OcclusionTarget& ssao, const OcclusionTarget& sdfOcclusion, const IblMaps& ibl,
+                             const Camera& camera, const RenderSettings& settings, GLuint matricesUbo,
+                             float heightScale, std::size_t windowCount, const SceneTerrain& terrain,
+                             const GBuffer& mainGBuffer)
+{
 
     /* -- ここから 鏡像用のカメラの view を作る -- */
     const glm::mat4 mirror = MakeMirrorMatrix(units::floorY);
@@ -121,7 +125,8 @@ void ReflectionPass::Execute(const ReflectionTarget &target, const GBuffer &refl
     downSampleShader_.use();
     glActiveTexture(GL_TEXTURE0);
     glBindTexture(GL_TEXTURE_2D, target.Color());
-    for (int level = 1; level <= 5; ++level) {
+    for (int level = 1; level <= 5; ++level)
+    {
         glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_BASE_LEVEL, level - 1);
         glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAX_LEVEL, level - 1);
         glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, target.Color(), level);

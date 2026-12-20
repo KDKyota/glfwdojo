@@ -35,7 +35,8 @@
  *   0      screenTexture
  *   1      bloomBlur
  */
-namespace gl::texunit {
+namespace gl::texunit
+{
 
 /* ---- Deferred Lighting と 透過ガラスが共有する割り当て ---- */
 // 注意: Deferred Lighting が同時に使う sampler の数は macOS の上限 16 個以内に収める

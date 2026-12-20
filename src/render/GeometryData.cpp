@@ -1,12 +1,16 @@
 #include "render/GeometryData.h"
 
-namespace gl {
+namespace gl
+{
 
-glm::vec3 calcNormal(const glm::vec3 &v0, const glm::vec3 &v1, const glm::vec3 &v2) {
+glm::vec3 calcNormal(const glm::vec3& v0, const glm::vec3& v1, const glm::vec3& v2)
+{
     return glm::normalize(glm::cross(v1 - v0, v2 - v1));
 }
 
-std::array<glm::vec3, 2> calcTangentBitangent(const glm::vec3 &v0, const glm::vec3 &v1, const glm::vec3 &v2, const glm::vec2 &uv0, const glm::vec2 uv1, const glm::vec2 uv2) {
+std::array<glm::vec3, 2> calcTangentBitangent(const glm::vec3& v0, const glm::vec3& v1, const glm::vec3& v2,
+                                              const glm::vec2& uv0, const glm::vec2 uv1, const glm::vec2 uv2)
+{
     glm::vec3 edge1 = v1 - v0;
     glm::vec3 edge2 = v2 - v0;
     glm::vec2 deltaUV1 = uv1 - uv0;
@@ -27,7 +31,8 @@ std::array<glm::vec3, 2> calcTangentBitangent(const glm::vec3 &v0, const glm::ve
     bitangent = glm::normalize(bitangent);
 
     // 右手系になっていなければ反転する（法線マッピングの結果が反転してしまうため）
-    if (glm::dot(glm::cross(tangent, bitangent), calcNormal(v0, v1, v2)) < 0.0f) {
+    if (glm::dot(glm::cross(tangent, bitangent), calcNormal(v0, v1, v2)) < 0.0f)
+    {
         tangent = -tangent;
         bitangent = -bitangent;
     }

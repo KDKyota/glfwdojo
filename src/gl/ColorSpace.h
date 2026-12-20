@@ -4,7 +4,8 @@
 /**
  * @brief ピクセル値が sRGB エンコードされているか リニアなデータかを表す
  */
-enum class ColorSpace {
+enum class ColorSpace
+{
     Linear,
     SRGB
 };

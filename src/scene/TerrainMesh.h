@@ -3,8 +3,10 @@
 #include "HeightField.h"
 #include <vector>
 
-namespace gl {
-struct TerrainMeshData {
+namespace gl
+{
+struct TerrainMeshData
+{
     std::vector<Vertex> vertices;
     std::vector<uint32_t> indices;
 };
@@ -18,7 +20,7 @@ struct TerrainMeshData {
  * @param cellCountZ z 軸方向の格子の数
  * @param uvTileSize UV の一つ分の大きさ
  */
-TerrainMeshData BuildTerrainMesh(HeightField &field, const glm::vec3 &extent, uint32_t cellCountX,
-                                      uint32_t cellCountZ, float uvTileSize);
+TerrainMeshData BuildTerrainMesh(HeightField& field, const glm::vec3& extent, uint32_t cellCountX, uint32_t cellCountZ,
+                                 float uvTileSize);
 
 } // namespace gl

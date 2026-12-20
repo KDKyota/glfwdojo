@@ -214,6 +214,8 @@ private:
     /**
      * @brief ノード階層をたどり 各ボーンの最終変換行列を計算する
      *
+     * @param node 取得したいノード
+     * @param parentTransform 引数に指定したノードの親ノード
      * @param time アニメーションの tick 単位の時刻（秒ではない）
      */
     void updateBoneMatrices(const ModelNode& node, const glm::mat4& parentTransform, float time);

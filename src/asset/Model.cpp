@@ -588,7 +588,7 @@ glm::mat4 Model::nodePoseToMatrix(const NodePose& pose) const
            glm::scale(glm::mat4(1.0f), pose.scale);
 }
 
-/// ルートには親がないので 掛けても影響がない glm::mat4(1.0f) を第二引数として渡す
+/// ルートノードには親がないので 掛けても影響がない glm::mat4(1.0f) を第二引数として渡す
 void Model::updateBoneMatrices(const ModelNode& node, const glm::mat4& parentTransform, float time)
 {
 

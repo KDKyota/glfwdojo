@@ -68,7 +68,7 @@ struct Animation
 {
     std::string name;
     float duration = 0.0f;                                   // tick 単位の長さ
-    float ticksPerSecond = 25.0f;                            // 1秒 = 25 ticks -> 1tics = 40ms
+    float ticksPerSecond = 25.0f;                            // 1秒 = 25 ticks -> 1tics = 40ms（ticks/sが定義されていなかったときの規定値）
     std::unordered_map<std::string, NodeAnimation> channels; // ノード名 -> キー列
 };
 

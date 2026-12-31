@@ -502,7 +502,7 @@ void Model::loadAnimations(const aiScene* scene)
         Animation animation;
         animation.name = source->mName.C_Str();
         animation.duration = static_cast<float>(source->mDuration);
-        if (source->mTicksPerSecond != 0.0)
+        if (source->mTicksPerSecond != 0.0) // ticks/sの値が0なら既定の25.0fを使う
             animation.ticksPerSecond = static_cast<float>(source->mTicksPerSecond);
 
         for (unsigned int c = 0; c < source->mNumChannels; ++c)

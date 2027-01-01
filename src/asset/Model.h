@@ -165,6 +165,9 @@ private:
     // アニメーションのクロスフェード用
     Pose currentPose_;
     Pose blendSourcePose_;
+    Pose animatedPose_; // アニメーションから決めたポーズ
+    Pose finalPose_; // IK後のポーズ
+    std::unordered_map<std::string, glm::mat4> globalTransforms_; // 各ノードのグローバル変換行列
     float blendElapsedTime_ = 0.0f; // ticksではなく秒
     float blendWeight_ = 0.0f;      // 0.0～1.0 クロスフェードの重み
 

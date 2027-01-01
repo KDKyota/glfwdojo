@@ -18,19 +18,21 @@
 namespace
 {
 
-// aiMatrix4x4 は行優先 glm::mat4 は列優先なので転置しながら詰め替える
+// Assimpの行列であるaiMatrix4x4からMat4に変換する
 glm::mat4 toGlm(const aiMatrix4x4& m)
 {
     return glm::mat4(m.a1, m.b1, m.c1, m.d1, m.a2, m.b2, m.c2, m.d2, m.a3, m.b3, m.c3, m.d3, m.a4, m.b4, m.c4, m.d4);
 }
 
-/// 空いているボーンスロットへ影響を1件追加する
+/// 頂点がどのボーンにどれだけついていくかを 頂点の空いているスロットへ1件書き込む
+/// Assimpが持つ「ボーン → 頂点」の対応を シェーダーが使う「頂点 → ボーン」の対応へ直す
 void addBoneInfluence(gl::Vertex& vertex, int boneIndex, float weight)
 {
     if (weight <= 0.0f)
     {
         return;
     }
+    // 重み0のスロットを空きとみなし 最初に見つけた空きへ書き込む
     for (int i = 0; i < gl::kMaxBoneInfluence; ++i)
     {
         if (vertex.boneWeights[i] == 0.0f)
@@ -40,49 +42,55 @@ void addBoneInfluence(gl::Vertex& vertex, int boneIndex, float weight)
             return;
         }
     }
-    // aiProcess_LimitBoneWeights で 4 本へ切り詰めているので あふれてここへ来ることはない
+    // aiProcess_LimitBoneWeightsで4本へ切り詰めているのであふれてここへ来ることはない
 }
 
-// time をはさむ前側のキーの添え字とその区間内での補間率を返す
+// 今の時刻"time"がどのキーとどのキーの間の何割の位置にあるかを返す
 template <typename T> std::pair<size_t, float> findSegment(const std::vector<AnimationKey<T>>& keys, float time)
 {
     for (size_t i = 0; i + 1 < keys.size(); ++i)
     {
+        // timeを初めて超えたキーが区間の後ろ側 その1つ前が前側になる
         if (time < keys[i + 1].time)
         {
             const float span = keys[i + 1].time - keys[i].time;
+            // 同じ時刻のキーが並ぶと区間の長さが0になるので0除算を避ける
             return {i, span > 0.0f ? (time - keys[i].time) / span : 0.0f};
         }
     }
+    // timeが最後のキー以降なら 最後のキーをそのまま指す
     return {keys.size() - 1, 0.0f};
 }
 
-// アニメーションによる位置とスケールの補完
+// 今の時刻"time"の位置またはスケールを 前後のキーから補間して求める
 glm::vec3 sampleVec3(const std::vector<AnimationKey<glm::vec3>>& keys, float time, const glm::vec3& fallback)
 {
+    // キーを持たない要素には 呼び出し側が決めた既定値を使う
     if (keys.empty())
         return fallback;
-    // 最初のキーは 0 tick とは限らないので 範囲外は端の値で固定
+    // 最初のキーは0 tickとは限らないので 範囲外は端の値で固定
     if (time <= keys.front().time)
         return keys.front().value;
     if (time >= keys.back().time)
         return keys.back().value;
+    // timeをはさむ2つのキーの間を補間する
     const auto [index, factor] = findSegment(keys, time);
     return glm::mix(keys[index].value, keys[index + 1].value, factor);
 }
 
-// アニメーションによる回転の補完
+// 今の時刻"time"の回転を 前後のキーから補間して求める
 glm::quat sampleQuat(const std::vector<AnimationKey<glm::quat>>& keys, float time)
 {
+    // キーを持たなければ無回転とする
     if (keys.empty())
         return glm::quat(1.0f, 0.0f, 0.0f, 0.0f);
+    // sampleVec3と同じく 範囲外は端の値で固定
     if (time <= keys.front().time)
         return keys.front().value;
     if (time >= keys.back().time)
         return keys.back().value;
 
     const auto [index, factor] = findSegment(keys, time);
-    // 線形補間だと単位長からずれて回転速度がムラになるので slerp を使う
     return glm::slerp(keys[index].value, keys[index + 1].value, factor);
 }
 } // namespace
@@ -99,7 +107,7 @@ std::unique_ptr<Assimp::Importer> ImportModelFile(const std::string& path)
     std::unique_ptr<Assimp::Importer> importer = std::make_unique<Assimp::Importer>();
     { // assimpの読み込み処理
         gl::ScopedStartupTimer importTimer("Import " + path, false);
-        // LimitBoneWeights は1頂点あたりの影響を4本へ切り詰める gl::Vertex の枠と一致させるため必須
+        // LimitBoneWeightsは1頂点あたりの影響を4本へ切り詰める gl::Vertexの枠と一致させるため必須
         importer->ReadFile(path, aiProcess_Triangulate | aiProcess_FlipUVs | aiProcess_CalcTangentSpace |
                                      aiProcess_GenSmoothNormals | aiProcess_LimitBoneWeights);
     }
@@ -110,6 +118,7 @@ void Model::loadModel(const std::string& path, const Assimp::Importer& importer)
 {
     const aiScene* scene = importer.GetScene();
 
+    // 解析の失敗 不完全なシーン ルートノードの欠落のどれかなら読み込みを中止する
     if (!scene || scene->mFlags & AI_SCENE_FLAGS_INCOMPLETE || !scene->mRootNode)
     {
         throw std::runtime_error("ERROR::ASSIMP::" + std::string(importer.GetErrorString()));
@@ -154,21 +163,23 @@ void Model::loadModel(const std::string& path, const Assimp::Importer& importer)
 
     }*/
 
+    // UpdateAnimationより先に描画できるように 時刻0の姿勢を計算しておく
     boneMatrices_.assign(bones_.size(), glm::mat4(1.0f));
     updateBoneMatrices(root_, glm::mat4(1.0f), 0.0f);
 
+    // ボーンを持つモデルだけ ボーン行列をシェーダーへ渡すUBOを用意する
     if (!boneMatrices_.empty())
     {
         boneUBO_.create();
         glBindBuffer(GL_UNIFORM_BUFFER, boneUBO_);
-        // シェーダーの配列長は MAX_BONES 固定なので 実際のボーン数に関わらず枠ぶん確保する
+        // シェーダーの配列長はMAX_BONES固定なので 実際のボーン数に関わらず枠ぶん確保する
         glBufferData(GL_UNIFORM_BUFFER, kMaxBones * sizeof(glm::mat4), nullptr, GL_DYNAMIC_DRAW);
         glBindBuffer(GL_UNIFORM_BUFFER, 0);
         uploadBoneMatrices();
     }
 }
 
-/// バインドポーズの AABB をノード階層をたどって求める
+/// バインドポーズのAABBをノード階層をたどって求める
 void Model::accumulateBounds(const ModelNode& node, const glm::mat4& parentTransform)
 {
     const glm::mat4 worldTransform = parentTransform * node.localTransform;
@@ -176,13 +187,15 @@ void Model::accumulateBounds(const ModelNode& node, const glm::mat4& parentTrans
     for (const unsigned int index : node.meshIndices)
     {
         const Mesh& mesh = meshes_[index];
-        // drawNode と同じ規則で スキンメッシュはノード変換を使わない
+        // drawNodeと同じ規則で スキンメッシュはノード変換を使わない
         const glm::mat4& transform = mesh.IsSkinned() ? root_.localTransform : worldTransform;
         const glm::vec3& min = mesh.BoundsMin();
         const glm::vec3& max = mesh.BoundsMax();
 
+        // メッシュのAABBの8つの角を変換し それらを囲むようにモデルのAABBを広げる
         for (int corner = 0; corner < 8; ++corner)
         {
+            // cornerの下位3ビットがx y zそれぞれminとmaxのどちらを使うかを表す
             const glm::vec3 local((corner & 1) ? max.x : min.x, (corner & 2) ? max.y : min.y,
                                   (corner & 4) ? max.z : min.z);
             const glm::vec3 world = glm::vec3(transform * glm::vec4(local, 1.0f));
@@ -198,13 +211,13 @@ void Model::accumulateBounds(const ModelNode& node, const glm::mat4& parentTrans
 /// ノード階層をたどり 静的メッシュ（ボーン無し）ごとに距離場を焼く 起動時に一度だけ呼ぶ想定
 void Model::buildStaticDistanceFields(const ModelNode& node, const glm::mat4& parentTransform)
 {
-    // メッシュのノード空間からモデルのルート空間への変換　Scene 上のワールド変換ではない（SceneModels 側で modelMatrix
-    // と合成する）
+    // メッシュのノード空間からモデルのルート空間への変換　Scene上のワールド変換ではない（SceneModels側でmodelMatrixと合成する）
     const glm::mat4 nodeToModelRoot = parentTransform * node.localTransform;
 
     for (const unsigned int index : node.meshIndices)
     {
         const Mesh& mesh = meshes_[index];
+        // スキンメッシュは形が毎フレーム変わるので 一度だけ焼く距離場の対象から外す
         if (!mesh.IsSkinned())
             staticDistanceFields_.push_back({sdfCache_.get(path_, index, mesh), nodeToModelRoot});
     }
@@ -215,6 +228,7 @@ void Model::buildStaticDistanceFields(const ModelNode& node, const glm::mat4& pa
 
 bool Model::isAnimationFinished() const
 {
+    // 単発再生のアニメーションが末尾まで進んだときだけ終了とみなす
     if (activeAnimation_ >= 0 && !isLoopAnimation_ && animationTime_ >= animations_[activeAnimation_].duration)
     {
         return true;
@@ -234,6 +248,7 @@ void Model::PlayAnimation(const std::string& name, bool isLoopAnimation, float p
             {
                 return; // すでに再生中
             }
+            // 再生対象をnameのアニメーションに切り替えて再生位置をその先頭にする
             activeAnimation_ = static_cast<int>(i);
             animationTime_ = 0.0f;
             isLoopAnimation_ = isLoopAnimation;
@@ -248,31 +263,34 @@ void Model::PlayAnimation(const std::string& name, bool isLoopAnimation, float p
     std::cerr << "Animation not found: " << name << std::endl;
 }
 
-/// boneMatrices_ を UBO へ書き込む
+/// boneMatrices_をUBOへ書き込む
 void Model::uploadBoneMatrices()
 {
     glBindBuffer(GL_UNIFORM_BUFFER, boneUBO_);
-    // std140 の mat4 配列は 64 バイト刻みで glm::mat4 の並びとそのまま一致する
+    // std140のmat4配列は64バイト刻みでglm::mat4の並びとそのまま一致する
     glBufferSubData(GL_UNIFORM_BUFFER, 0, boneMatrices_.size() * sizeof(glm::mat4), boneMatrices_.data());
     glBindBuffer(GL_UNIFORM_BUFFER, 0);
 }
 
-/// aiNode を ModelNode へ変換し 子ノードを再帰的に処理する
+/// aiNodeをModelNodeへ変換し 子ノードを再帰的に処理する
 ModelNode Model::processNode(const aiNode* node, const aiScene* scene)
 {
     ModelNode result;
     result.name = node->mName.C_Str();
     result.localTransform = toGlm(node->mTransformation);
 
+    // このノードが参照するメッシュをAssimpの番号からmeshes_の添字へ置き換える
     for (unsigned int i = 0; i < node->mNumMeshes; ++i)
     {
         const unsigned int aiIndex = node->mMeshes[i];
         const auto found = meshIndexByAiIndex_.find(aiIndex);
+        // ほかのノードで変換済みのメッシュは 作り直さずに添字だけ共有する
         if (found != meshIndexByAiIndex_.end())
         {
             result.meshIndices.push_back(found->second);
             continue;
         }
+        // 初めて出てきたメッシュは変換してmeshes_へ追加し 対応表に記録する
         const unsigned int ownIndex = static_cast<unsigned int>(meshes_.size());
         meshes_.push_back(processMesh(scene->mMeshes[aiIndex], scene));
         meshIndexByAiIndex_[aiIndex] = ownIndex;
@@ -286,12 +304,13 @@ ModelNode Model::processNode(const aiNode* node, const aiScene* scene)
     return result;
 }
 
-/// aiMesh から頂点・インデックス・マテリアルを組み立て Mesh を作る
+/// aiMeshから頂点・インデックス・マテリアルを組み立て Meshを作る
 Mesh Model::processMesh(const aiMesh* mesh, const aiScene* scene)
 {
     std::vector<gl::Vertex> vertices;
     vertices.reserve(mesh->mNumVertices);
 
+    // Assimpでは位置や法線が別々の配列にあるので頂点ごとにgl::Vertexへまとめる
     for (unsigned int i = 0; i < mesh->mNumVertices; ++i)
     {
         gl::Vertex vertex;
@@ -301,6 +320,7 @@ Mesh Model::processMesh(const aiMesh* mesh, const aiScene* scene)
         {
             vertex.normal = {mesh->mNormals[i].x, mesh->mNormals[i].y, mesh->mNormals[i].z};
         }
+        // UVは1頂点に複数組持てるが 先頭の組だけを使う
         if (mesh->mTextureCoords[0])
         {
             vertex.uv = {mesh->mTextureCoords[0][i].x, mesh->mTextureCoords[0][i].y};
@@ -309,7 +329,7 @@ Mesh Model::processMesh(const aiMesh* mesh, const aiScene* scene)
         {
             vertex.uv = glm::vec2(0.0f, 0.0f);
         }
-        // UV を持たないメッシュでは CalcTangentSpace が接空間を作れず 零ベクトルのままになる
+        // UVを持たないメッシュではCalcTangentSpaceが接空間を作れず ゼロベクトルのままになる
         if (mesh->HasTangentsAndBitangents())
         {
             vertex.tangent = {mesh->mTangents[i].x, mesh->mTangents[i].y, mesh->mTangents[i].z};
@@ -318,6 +338,7 @@ Mesh Model::processMesh(const aiMesh* mesh, const aiScene* scene)
         vertices.push_back(vertex);
     }
 
+    // 面ごとに分かれた頂点番号を1本のインデックス列につなげる
     std::vector<unsigned int> indices;
     for (unsigned int i = 0; i < mesh->mNumFaces; i++)
     {
@@ -328,6 +349,7 @@ Mesh Model::processMesh(const aiMesh* mesh, const aiScene* scene)
         }
     }
 
+    // 注意: ボーンの影響はverticesへ書き込むのでMeshへ渡す前に呼ぶ
     loadBones(mesh, vertices);
 
     gl::PbrMaterial material = loadMaterial(scene->mMaterials[mesh->mMaterialIndex], scene);
@@ -345,6 +367,7 @@ void Model::loadBones(const aiMesh* mesh, std::vector<gl::Vertex>& vertices)
         // 同じボーンが複数のメッシュに現れるので モデル全体で通し番号を振る
         const auto inserted = bones_.try_emplace(name);
         BoneInfo& info = inserted.first->second;
+        // 初めて出てきたボーンのときだけ 番号とオフセット行列を登録する
         if (inserted.second)
         {
             info.index = static_cast<int>(bones_.size()) - 1;
@@ -352,6 +375,7 @@ void Model::loadBones(const aiMesh* mesh, std::vector<gl::Vertex>& vertices)
             info.offset = toGlm(bone->mOffsetMatrix);
         }
 
+        // このボーンが動かす頂点それぞれに ボーン番号と重みを書き込む
         for (unsigned int w = 0; w < bone->mNumWeights; ++w)
         {
             const aiVertexWeight& weight = bone->mWeights[w];
@@ -363,60 +387,66 @@ void Model::loadBones(const aiMesh* mesh, std::vector<gl::Vertex>& vertices)
     }
 }
 
-/// aiMaterial から PBR テクスチャと factor を読み取る
+/// aiMaterialからPBRテクスチャとfactor（色や質感を表す係数）を読み取る
 gl::PbrMaterial Model::loadMaterial(const aiMaterial* mat, const aiScene* scene)
 {
     gl::PbrMaterial material;
 
+    // テクスチャを用途ごとに読み込む 同じ用途でもファイル形式によって登録される種類が違うので順に探す
+    // 色を表すテクスチャはSRGB 数値を表すテクスチャはLinearとして扱う
+
+    // 基本の色
     material.baseColorMap = loadTexture(mat, aiTextureType_BASE_COLOR, ColorSpace::SRGB, scene);
-    if (!material.baseColorMap)
+    if (!material.baseColorMap) // 無ければobj / mtlなどglTF以前の形式が使うDIFFUSEから探す
     {
-        // obj / mtl のような glTF 以前の形式向けのフォールバック
         material.baseColorMap = loadTexture(mat, aiTextureType_DIFFUSE, ColorSpace::SRGB, scene);
     }
 
-    // metallic と roughness は同じ1枚を指す Assimp の版によってどの型で返るかが違う
+    // metallicとroughnessをまとめた1枚 Assimpの版によってどの種類で返るかが違う
     material.metallicRoughnessMap = loadTexture(mat, aiTextureType_GLTF_METALLIC_ROUGHNESS, ColorSpace::Linear, scene);
-    if (!material.metallicRoughnessMap)
+    if (!material.metallicRoughnessMap) // 無ければMETALNESSから探す
     {
         material.metallicRoughnessMap = loadTexture(mat, aiTextureType_METALNESS, ColorSpace::Linear, scene);
     }
-    if (!material.metallicRoughnessMap)
+    if (!material.metallicRoughnessMap) // それでも無ければDIFFUSE_ROUGHNESSから探す
     {
         material.metallicRoughnessMap = loadTexture(mat, aiTextureType_DIFFUSE_ROUGHNESS, ColorSpace::Linear, scene);
     }
 
+    // 表面の凹凸を表す法線マップ
     material.normalMap = loadTexture(mat, aiTextureType_NORMALS, ColorSpace::Linear, scene);
-    if (!material.normalMap)
+    if (!material.normalMap) // 無ければobjが法線マップの登録に使うことがあるHEIGHTから探す
     {
-        // obj は法線マップを HEIGHT として持つことがある
         material.normalMap = loadTexture(mat, aiTextureType_HEIGHT, ColorSpace::Linear, scene);
     }
 
+    // 隙間やくぼみへの環境光の届きにくさ
     material.occlusionMap = loadTexture(mat, aiTextureType_AMBIENT_OCCLUSION, ColorSpace::Linear, scene);
-    if (!material.occlusionMap)
+    if (!material.occlusionMap) // 無ければAssimpがglTFのocclusionに使うことがあるLIGHTMAPから探す
     {
         material.occlusionMap = loadTexture(mat, aiTextureType_LIGHTMAP, ColorSpace::Linear, scene);
     }
 
+    // 自分で光る部分の色
     material.emissiveMap = loadTexture(mat, aiTextureType_EMISSIVE, ColorSpace::SRGB, scene);
 
+    // factorを読み取る Getが成功するのはファイルに指定があるときで それ以外はPbrMaterialの既定値を使う
     aiColor4D baseColor;
-    if (mat->Get(AI_MATKEY_BASE_COLOR, baseColor) == AI_SUCCESS)
+    if (mat->Get(AI_MATKEY_BASE_COLOR, baseColor) == AI_SUCCESS) // 指定があればbasecColorを上書きする
     {
         material.baseColorFactor = {baseColor.r, baseColor.g, baseColor.b};
     }
     float factor = 0.0f;
-    if (mat->Get(AI_MATKEY_METALLIC_FACTOR, factor) == AI_SUCCESS)
+    if (mat->Get(AI_MATKEY_METALLIC_FACTOR, factor) == AI_SUCCESS) // 指定があればmetaricを上書きする
     {
         material.metallic = factor;
     }
-    if (mat->Get(AI_MATKEY_ROUGHNESS_FACTOR, factor) == AI_SUCCESS)
+    if (mat->Get(AI_MATKEY_ROUGHNESS_FACTOR, factor) == AI_SUCCESS) // 指定があればroughnessを上書きする
     {
         material.roughness = factor;
     }
     aiColor3D emissive;
-    if (mat->Get(AI_MATKEY_COLOR_EMISSIVE, emissive) == AI_SUCCESS)
+    if (mat->Get(AI_MATKEY_COLOR_EMISSIVE, emissive) == AI_SUCCESS) // 指定があればemissiveを上書きする
     {
         material.emissiveFactor = {emissive.r, emissive.g, emissive.b};
     }
@@ -424,7 +454,7 @@ gl::PbrMaterial Model::loadMaterial(const aiMaterial* mat, const aiScene* scene)
     return material;
 }
 
-/// type のテクスチャを TextureCache 経由でロードする 無ければ nullptr
+/// typeのテクスチャをTextureCache経由でロードする 無ければnullptr
 std::shared_ptr<Texture> Model::loadTexture(const aiMaterial* mat, aiTextureType type, ColorSpace colorSpace,
                                             const aiScene* scene)
 {
@@ -436,17 +466,17 @@ std::shared_ptr<Texture> Model::loadTexture(const aiMaterial* mat, aiTextureType
     aiString reference;
     mat->GetTexture(type, 0, &reference);
 
-    // glb はテクスチャの実体がファイルではなく scene->mTextures にあり パスは "*0" のような参照になる
+    // glbはテクスチャの実体がファイルではなくscene->mTexturesにあり パスは"*0"のような参照になる
     if (const aiTexture* embedded = scene->GetEmbeddedTexture(reference.C_Str()))
     {
         if (embedded->mHeight != 0)
         {
-            // 非圧縮の生ピクセル glb では出てこないので未対応にしておく
+            // 非圧縮の生ピクセル glbでは出てこないので未対応にしておく
             std::cerr << "Unsupported uncompressed embedded texture: " << path_ << " " << reference.C_Str()
                       << std::endl;
             return nullptr;
         }
-        // mHeight == 0 のとき mWidth はピクセル数ではなくバイト数
+        // mHeight == 0のときmWidthはピクセル数ではなくバイト数
         return cache_.getEmbedded(path_ + "|" + reference.C_Str(),
                                   reinterpret_cast<const unsigned char*>(embedded->pcData),
                                   static_cast<int>(embedded->mWidth), false, colorSpace);
@@ -457,25 +487,26 @@ std::shared_ptr<Texture> Model::loadTexture(const aiMaterial* mat, aiTextureType
 
 void Model::Draw(gl::Shader& shader, const glm::mat4& modelMatrix) const
 {
+    // ボーンを持つモデルだけ 自分のボーン行列をシェーダーの参照先に設定する
     if (!boneMatrices_.empty())
     {
         glBindBufferBase(GL_UNIFORM_BUFFER, kBoneUBOBinding, boneUBO_);
     }
-    // ボーン行列は globalInverse を掛けて root_.localTransform 分を打ち消しているので
-    // スキンメッシュにはここで root_.localTransform を掛け直して辻褄を合わせる
+    // ボーン行列はglobalInverseを掛けてroot_.localTransform分を打ち消しているので
+    // スキンメッシュにはここでroot_.localTransformを掛け直して辻褄を合わせる
     const glm::mat4 skinnedWorldTransform = modelMatrix * root_.localTransform;
-    // 第二引数はノードの親までの累積変換 -> ルートの時点では何もたどらないのでワールド配置の modelMatrix
+    // 第二引数はノードの親までの累積変換 -> ルートの時点では何もたどらないのでワールド配置のmodelMatrix
     drawNode(root_, modelMatrix, skinnedWorldTransform, shader);
 
-    // 影パスのようにモデル以外と共有するシェーダーでは hasBones を立てたまま抜けるとボーン属性を持たない VAO が既定値
-    // aWeights=(0,0,0,1) を読んで finalBones[0] で変形される
+    // 影パスのようにモデル以外と共有するシェーダーではhasBonesを立てたまま抜けるとボーン属性を持たないVAOが既定値
+    // aWeights=(0,0,0,1)を読んでfinalBones[0]で変形される
     shader.setBool("hasBones", false);
 }
 
 void Model::drawNode(const ModelNode& node, const glm::mat4& parentTransform, const glm::mat4& skinnedWorldTransform,
                      gl::Shader& shader) const
 {
-    // updateBoneMatrices と同じ変換を辿らないと アニメーションするノードにぶら下がる
+    // updateBoneMatricesと同じ変換を辿らないと アニメーションするノードにぶら下がる
     // 非スキンメッシュだけがバインドポーズに取り残される
     const glm::mat4 worldTransform = parentTransform * nodePoseToMatrix(currentPose_.at(node.name));
 
@@ -493,50 +524,57 @@ void Model::drawNode(const ModelNode& node, const glm::mat4& parentTransform, co
     }
 }
 
-/// aiAnimation をすべて読み込み ノード名で引けるチャンネルにまとめる
+/// aiAnimationをすべて読み込み ノード名で引けるチャンネルにまとめる
 void Model::loadAnimations(const aiScene* scene)
 {
-    for (unsigned int i = 0; i < scene->mNumAnimations; ++i)
+    for (unsigned int i = 0; i < scene->mNumAnimations; ++i) // ファイルに入っているアニメーションを1本ずつ処理する
     {
         const aiAnimation* source = scene->mAnimations[i];
+        // 名前 長さ 1秒あたりのtick数をコピーする
         Animation animation;
         animation.name = source->mName.C_Str();
         animation.duration = static_cast<float>(source->mDuration);
         if (source->mTicksPerSecond != 0.0) // ticks/sの値が0なら既定の25.0fを使う
             animation.ticksPerSecond = static_cast<float>(source->mTicksPerSecond);
 
-        for (unsigned int c = 0; c < source->mNumChannels; ++c)
+        for (unsigned int c = 0; c < source->mNumChannels; ++c) // アニメーションが動かすノードを1つずつ処理する
         {
+            // チャンネルは1ノード分の動きで 位置 回転 スケールのキー列を別々に持つ
             const aiNodeAnim* channel = source->mChannels[c];
             NodeAnimation node;
 
+            // 位置のキー列
             node.positions.reserve(channel->mNumPositionKeys);
-            for (unsigned int k = 0; k < channel->mNumPositionKeys; ++k)
+            for (unsigned int k = 0; k < channel->mNumPositionKeys; ++k) // キーごとに時刻（tick）と位置を写す
             {
                 const aiVectorKey& key = channel->mPositionKeys[k];
                 node.positions.push_back({static_cast<float>(key.mTime), {key.mValue.x, key.mValue.y, key.mValue.z}});
             }
 
+            // 回転のキー列
             node.rotations.reserve(channel->mNumRotationKeys);
-            for (unsigned int k = 0; k < channel->mNumRotationKeys; ++k)
+            for (unsigned int k = 0; k < channel->mNumRotationKeys; ++k) // キーごとに時刻（tick）と回転を写す
             {
                 const aiQuatKey& key = channel->mRotationKeys[k];
-                // glm::quat の引数順は (w, x, y, z) aiQuaternion のメンバ並びと違う
+                // glm::quatの引数順は(w, x, y, z) aiQuaternionのメンバ並びと違う
                 node.rotations.push_back(
                     {static_cast<float>(key.mTime), glm::quat(key.mValue.w, key.mValue.x, key.mValue.y, key.mValue.z)});
             }
 
+            // スケールのキー列
             node.scales.reserve(channel->mNumScalingKeys);
-            for (unsigned int k = 0; k < channel->mNumScalingKeys; ++k)
+            for (unsigned int k = 0; k < channel->mNumScalingKeys; ++k) // キーごとに時刻（tick）とスケールを写す
             {
                 const aiVectorKey& key = channel->mScalingKeys[k];
                 node.scales.push_back({static_cast<float>(key.mTime), {key.mValue.x, key.mValue.y, key.mValue.z}});
             }
+            // 再生時にノード名からキー列を引けるように登録する
             animation.channels[channel->mNodeName.C_Str()] = std::move(node);
         }
         animations_.push_back(std::move(animation));
     }
-    if (!animations_.empty())
+
+    if (!animations_.empty()) // 1本でもあれば PlayAnimationで指定されるまで先頭のものを再生する
         activeAnimation_ = 0;
 }
 
@@ -558,6 +596,7 @@ void Model::loadAnimations(const aiScene* scene)
 NodePose Model::nodePose(const ModelNode& node, float time) const
 {
     NodePose pose;
+    // 再生するアニメーションが無ければ バインドポーズの行列を移動 回転 スケールに分解して使う
     if (activeAnimation_ < 0)
     {
         glm::vec3 skew;
@@ -568,6 +607,7 @@ NodePose Model::nodePose(const ModelNode& node, float time) const
 
     const Animation& animation = animations_[activeAnimation_];
     const auto found = animation.channels.find(node.name);
+    // 再生中のアニメーションが動かさないノードは バインドポーズを使う
     if (found == animation.channels.end())
     {
         glm::vec3 skew;
@@ -575,6 +615,7 @@ NodePose Model::nodePose(const ModelNode& node, float time) const
         glm::decompose(node.localTransform, pose.scale, pose.rotation, pose.translation, skew, perspective);
         return pose;
     }
+    // アニメーションが動かすノードは キー列を補間してtimeでの姿勢を求める
     const NodeAnimation& channel = found->second;
     pose.translation = sampleVec3(channel.positions, time, glm::vec3(0.0f));
     pose.rotation = sampleQuat(channel.rotations, time);
@@ -584,24 +625,30 @@ NodePose Model::nodePose(const ModelNode& node, float time) const
 
 glm::mat4 Model::nodePoseToMatrix(const NodePose& pose) const
 {
+    // 行列は右から順に効くので スケール → 回転 → 移動 の順に適用される
     return glm::translate(glm::mat4(1.0f), pose.translation) * glm::mat4_cast(pose.rotation) *
            glm::scale(glm::mat4(1.0f), pose.scale);
 }
 
-/// ルートノードには親がないので 掛けても影響がない glm::mat4(1.0f) を第二引数として渡す
 void Model::updateBoneMatrices(const ModelNode& node, const glm::mat4& parentTransform, float time)
 {
+    // ルートノードには親がないので 掛けても影響がないglm::mat4(1.0f)を第二引数として渡す
+
+    // ノードにはボーンではないものも含まれるので 対応するボーンがあるかを調べておく
     const auto found = bones_.find(node.name);
-    // アニメーションから指定ノードのポーズを取り出す
+    // 指定ノードの角度等を取り出す
     NodePose& currentPose = currentPose_[node.name] = nodePose(node, time);
 
     // 前のポーズとブレンドする
+    // 重みは0で切り替え前 1で切り替え後の姿勢を表し 1未満の間がクロスフェード中
     if (blendWeight_ < 1.0f)
     {
+        // 切り替え前の姿勢が記録されているノードだけを混ぜる
         if (blendSourcePose_.find(node.name) != blendSourcePose_.end())
         {
             const NodePose& sourcePose = blendSourcePose_.at(node.name);
             NodePose blendedPose;
+            // 切り替え前の姿勢と混ぜる
             blendedPose.translation = glm::mix(sourcePose.translation, currentPose.translation, blendWeight_);
             blendedPose.rotation = glm::slerp(sourcePose.rotation, currentPose.rotation, blendWeight_);
             blendedPose.scale = glm::mix(sourcePose.scale, currentPose.scale, blendWeight_);
@@ -615,31 +662,39 @@ void Model::updateBoneMatrices(const ModelNode& node, const glm::mat4& parentTra
     if (found != bones_.end())
     {
         const BoneInfo& info = found->second;
-        // globalInverse を掛けた分 drawNode 側でスキンメッシュに root_.localTransform を掛け直して辻褄を合わせる
+        // globalInverseを掛けた分 drawNode側でスキンメッシュにroot_.localTransformを掛け直して辻褄を合わせる
+        // 右から順に メッシュ空間 → ボーン空間 → 動かした後の位置 → ルート基準の空間 と変換する
         boneMatrices_[info.index] = globalInverseTransform_ * globalTransform * info.offset;
     }
+    // 子ボーンで同じ処理を再帰的に行う
     for (const ModelNode& child : node.children)
         updateBoneMatrices(child, globalTransform, time);
 }
 
 void Model::UpdateAnimation(float deltaTime)
 {
+    // 再生するアニメーションかボーンを持たないモデルは更新の対象外
     if (activeAnimation_ < 0 || boneMatrices_.empty())
         return;
 
     const Animation& animation = animations_[activeAnimation_];
+    // 経過秒をtickに換算して再生位置を進める
     animationTime_ += deltaTime * animation.ticksPerSecond * playbackSpeed_;
 
+    // クロスフェードの進み具合を0〜1の重みにする こちらはtickではなく秒で測る
     blendElapsedTime_ += deltaTime;
 
     blendWeight_ = std::min(blendElapsedTime_ / kBlendDuration, 1.0f);
 
+    // 単発再生は末尾で止めて 最後の姿勢を保つ
     if (!isLoopAnimation_ && isAnimationFinished())
         animationTime_ = animation.duration;
 
+    // ループ再生は末尾を超えた分だけ先頭から進める 長さ0のアニメーションは剰余を取れないので除く
     if (isLoopAnimation_ && animation.duration > 0.0f)
         animationTime_ = std::fmod(animationTime_, animation.duration);
 
+    // 進めた再生位置でボーン行列を作り直し GPUへ送る
     updateBoneMatrices(root_, glm::mat4(1.0f), animationTime_);
     uploadBoneMatrices();
 }
